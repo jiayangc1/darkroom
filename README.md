@@ -19,8 +19,35 @@ agent ──POST /v1/jobs (bundle.tar.gz)──▶ server (Express + Postgres, C
 - `worker/` — macOS worker: tiny poller + one render process per job.
 - `cli/` — `darkroom submit ./bundle --composition X --out video.mp4`.
 - `web/` — the dashboard (Vite + React SPA, Clerk sign-in), built into the server image.
+- `maker/` — media engine maker: picks the song and checkmate, writes the words, builds the bundle.
 - Design: `docs/superpowers/specs/2026-11-19-render-job-system-design.md` (job system) and
   `docs/superpowers/specs/2026-11-19-paid-service-design.md` (accounts, credits, MCP, dashboard).
+
+## Media engine
+
+Makes a video every day, renders it through the normal job queue and schedules it on YouTube. Only accounts in
+`ADMIN_CLERK_USER_IDS` see it; for them it is the dashboard's home page. Design:
+`docs/superpowers/specs/2027-01-01-media-engine-design.md`.
+
+```
+server: schedule, state, posting ◀──polls── maker (Linux container): song → mate → words → edit → bundle
+        └── render queue ──▶ Mac worker ──▶ mp4 ──▶ maker checks it ──▶ YouTube (private, with a publish time)
+```
+
+Server setup: set `ENGINE_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (see `server/.env.example`), then
+connect the channel under Channels. A new show starts switched off and in rehearsal: nothing goes public until both
+are changed under Show.
+
+Maker setup, on a Debian or Ubuntu container with 2 cores, 2 GB RAM and 20 GB disk:
+
+```bash
+T="drm_$(openssl rand -base64 32 | tr '+/' '-_' | tr -d '=')"; printf %s "$T" | shasum -a 256
+npm run admin -w server -- maker:register pve <sha256>   # on the server
+maker/linux/setup.sh                                      # on the container; run again after filling in maker/.env
+```
+
+The sound effects are licensed and not in this repo: copy them to `/var/lib/darkroom-maker/data/sfx`. Re-run
+`setup.sh` after pulling changes, or when song downloads start failing (it updates yt-dlp).
 
 ## Pricing and plans
 
