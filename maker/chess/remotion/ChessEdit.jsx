@@ -22,12 +22,14 @@ export const ChessEdit = () => {
   );
 };
 
+const COVER_FONT = `@font-face{font-family:Bric;src:url(${staticFile('opening/fonts/Bricolage.ttf')});font-weight:200 800;font-stretch:75% 100%}`;
+
 /** The picture shown before the video plays, and in the profile grid. */
 export const EditCover = () => {
   useEngine('engine/cover.js', paintCover);
   return (
     <AbsoluteFill style={{ background: '#000' }}>
-      <style>{FONTS}</style>
+      <style>{COVER_FONT}</style>
       <canvas id="c" width={1080} height={1920} />
     </AbsoluteFill>
   );

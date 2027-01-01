@@ -72,7 +72,7 @@ export async function make(task, { signal, step }) {
     return { theme: (await readJson(path.join(dir, 'edit.json'))).theme };
   }, (p) => p.theme);
 
-  const cover = await drawCover(dir, line, words, signal);
+  const cover = await drawCover(dir, line, plan.theme, signal);
   await sendBundle(task, dir, ['edit.json', 'eq.json', 'mix.wav'], signal);
 
   const moves = line.moves.map((m) => m.san).join(' ');
@@ -87,18 +87,26 @@ export async function make(task, { signal, step }) {
   };
 }
 
-/** The mating piece against the king, in the edit's colours. A missing cover only means the platforms use a frame. */
-async function drawCover(dir, line, words, signal) {
+/** The starting position as a puzzle, with the king in trouble circled. A missing cover only means the platforms use a frame. */
+async function drawCover(dir, line, theme, signal) {
   try {
-    const edit = await readJson(path.join(dir, 'edit.json'));
-    const kicker = `${line.stats.queen_sac ? 'QUEEN SAC + ' : ''}MATE IN ${line.length}`;
-    await writeFile(path.join(dir, 'cover.json'), JSON.stringify({ theme: edit.theme, hero: edit.hero.slice(0, 2), rival: edit.villain.slice(0, 2), top: words.top, main: words.main, kicker }));
+    const white = line.attacker === 'w';
+    const [board] = line.fen.split(' ');
+    await writeFile(path.join(dir, 'cover.json'), JSON.stringify({
+      fen: line.fen, flip: !white, theme, big: `Mate in ${line.length}`, small: `${white ? 'White' : 'Black'} to play`, circle: squareOf(board, white ? 'k' : 'K'),
+    }));
     return await drawStill(dir, ['cover.json'], 'EditCover', 'cover.jpeg', signal);
   } catch (err) {
     signal.throwIfAborted();
     console.error(`[cover] none: ${err.message}`);
     return null;
   }
+}
+
+function squareOf(board, piece) {
+  const rows = board.split('/').map((r) => r.replace(/\d/g, (n) => '.'.repeat(Number(n))));
+  const r = rows.findIndex((x) => x.includes(piece));
+  return 'abcdefgh'[rows[r].indexOf(piece)] + (8 - r);
 }
 
 /** One of the owner's themes (or any), the one used longest ago. */
