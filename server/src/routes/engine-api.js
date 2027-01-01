@@ -7,7 +7,8 @@ import { UUID_RE } from '../jobs/service.js';
 import { workerStatus } from '../status.js';
 import { addSong, REUSE_DAYS } from '../engine/tasks.js';
 import { addTask, approveRun, createRun, ensureShows, remakeRun, retryRun, skipRun } from '../engine/runs.js';
-import { getChannels, PLATFORMS, repost } from '../engine/posting.js';
+import { adapterOf, connector, draftsOnly, getChannels, PLATFORMS, repost } from '../engine/posting.js';
+import * as youtube from '../engine/youtube.js';
 import { NAMES } from '../engine/posts.js';
 import { startConnect } from './oauth.js';
 
@@ -47,10 +48,10 @@ const showPublic = (s) => ({
   id: s.id, type: s.type, name: s.name, enabled: s.enabled, rehearsal: s.rehearsal, approval: s.approval, timezone: s.timezone,
   startTime: s.start_time, postTime: s.post_time, days: s.days, settings: s.settings, themes: s.type === 'chess' ? THEMES : [],
 });
-const channelPublic = (c) => (c ? { title: c.title, status: c.status, error: c.error, connectedAt: c.connected_at } : null);
+const channelPublic = (c) => (c ? { title: c.title, status: c.status, error: c.error, connectedAt: c.connected_at, drafts: draftsOnly(c.platform, c) } : null);
 const channelsPublic = async () => {
   const have = await getChannels();
-  return Object.fromEntries(Object.keys(PLATFORMS).map((p) => [p, channelPublic(have[p])]));
+  return Object.fromEntries(PLATFORMS.map((p) => [p, channelPublic(have[p])]));
 };
 
 async function getRun(runId) {
@@ -145,7 +146,7 @@ router.patch('/runs/:id/words', h(async (req, res) => {
     const ch = (await getChannels()).youtube;
     if (ch?.status !== 'connected') throw new HttpError(409, 'not_connected', 'Reconnect YouTube first');
     try {
-      await PLATFORMS.youtube.setWords(await PLATFORMS.youtube.token(ch), post, { title, description });
+      await youtube.setWords(await youtube.token(ch), post, { title, description });
     } catch (err) {
       throw new HttpError(502, 'youtube_error', err.message);
     }
@@ -190,7 +191,7 @@ router.patch('/shows/:id', h(async (req, res) => {
   if (set.themes !== undefined) s.settings.themes = (Array.isArray(set.themes) ? set.themes : []).filter((t) => THEMES.includes(t));
   if (set.topUp !== undefined) s.settings.topUp = set.topUp === true;
   if (set.platforms !== undefined) {
-    const allowed = cur.type === 'opening' ? ['youtube'] : Object.keys(PLATFORMS);
+    const allowed = cur.type === 'opening' ? ['youtube'] : PLATFORMS;
     s.settings.platforms = allowed.filter((p) => Array.isArray(set.platforms) && set.platforms.includes(p));
     if (!s.settings.platforms.length) throw bad('Pick at least one place to post');
   }
@@ -268,23 +269,26 @@ router.delete('/songs/:id', h(async (req, res) => {
 
 // ---- channels ----
 const platform = (req) => {
-  if (!Object.hasOwn(PLATFORMS, req.params.platform)) throw new HttpError(404, 'not_found', 'Not found');
+  if (!PLATFORMS.includes(req.params.platform)) throw new HttpError(404, 'not_found', 'Not found');
   return req.params.platform;
 };
 router.get('/channels', h(async (_req, res) => {
   const channels = await channelsPublic();
-  res.json({ channels: Object.entries(PLATFORMS).map(([p, a]) => ({ platform: p, name: NAMES[p], configured: a.configured(), channel: channels[p] })) });
+  res.json({ channels: PLATFORMS.map((p) => ({
+    platform: p, name: NAMES[p], configured: connector(p).configured(), drafts: draftsOnly(p),
+    channel: channels[p],
+  })) });
 }));
 router.post('/channels/:platform/connect', h(async (req, res) => {
   const p = platform(req);
-  if (!PLATFORMS[p].configured()) throw new HttpError(503, 'not_configured', `The ${NAMES[p]} app is not set up on the server yet`);
+  if (!connector(p).configured()) throw new HttpError(503, 'not_configured', `The ${NAMES[p]} app is not set up on the server yet`);
   res.json({ url: await startConnect(p) });
 }));
 router.delete('/channels/:platform', h(async (req, res) => {
   const p = platform(req);
   const ch = (await getChannels())[p];
   if (ch) {
-    await PLATFORMS[p].revoke(ch);
+    await adapterOf(ch).revoke(ch);
     await pool.query('DELETE FROM channels WHERE id = $1', [ch.id]);
   }
   res.json({ ok: true });

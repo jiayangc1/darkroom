@@ -4,13 +4,21 @@ import { pool, tx } from '../db.js';
 import * as youtube from './youtube.js';
 import * as instagram from './instagram.js';
 import * as tiktok from './tiktok.js';
+import * as zernio from './zernio.js';
 import { encrypt } from './secrets.js';
 import { advance, LATE_HOURS, titleOf } from './runs.js';
 import { giveUp, NAMES, settleRun } from './posts.js';
 import { PlatformError } from './platform-error.js';
 import { notify } from './notify.js';
 
-export const PLATFORMS = { youtube, instagram, tiktok };
+export const PLATFORMS = Object.keys(NAMES);
+const ADAPTERS = { youtube, instagram, tiktok };
+/** What connects a platform from now on. */
+export const connector = (platform) => (platform === 'tiktok' && zernio.configured() ? zernio : ADAPTERS[platform]);
+/** What works with a channel that is already connected. */
+export const adapterOf = (channel) => (zernio.owns(channel) ? zernio : ADAPTERS[channel.platform]);
+/** Whether videos sent there wait for the owner to post them. */
+export const draftsOnly = (platform, channel) => platform === 'tiktok' && (channel ? adapterOf(channel) : connector(platform)) === tiktok;
 const MAX_TRIES = 6;
 
 export const getChannels = async () => Object.fromEntries((await pool.query('SELECT * FROM channels')).rows.map((c) => [c.platform, c]));
@@ -53,7 +61,7 @@ export async function startPosts() {
                upload_session = CASE WHEN posts.platform = 'youtube' THEN posts.upload_session END,
                state = CASE WHEN excluded.state = 'failed' THEN 'failed' WHEN posts.external_id IS NOT NULL THEN 'uploaded' ELSE 'pending' END
                WHERE posts.state = 'failed'`,
-            [randomUUID(), run.id, run.take, p, channels[p].external_id, run.rehearsal, publishAt, publishAt ? PLATFORMS[p].startAt(publishAt) : new Date(),
+            [randomUUID(), run.id, run.take, p, channels[p].external_id, run.rehearsal, publishAt, publishAt ? adapterOf(channels[p]).startAt(publishAt) : new Date(),
               ok ? 'pending' : 'failed', ok ? null : 'It needs to be reconnected'],
           );
         }
@@ -80,19 +88,22 @@ export async function workPosts() {
   const { rows } = await pool.query(
     `SELECT p.*, r.content, r.show_id, j.output_path, j.output_url, j.output_bytes
        FROM posts p JOIN runs r ON r.id = p.run_id LEFT JOIN jobs j ON j.id = r.job_id
-      WHERE p.next_at <= now() AND p.state IN ('pending', 'uploading', 'uploaded', 'scheduled', 'inbox', 'removing')
+      WHERE p.next_at <= now() AND (p.state IN ('pending', 'uploading', 'uploaded', 'scheduled', 'inbox', 'removing')
+         OR (p.state = 'published' AND p.channel_ext_id LIKE 'zernio:%')) -- live, waiting for its address
       ORDER BY p.publish_at NULLS FIRST, p.created_at LIMIT 10`,
   );
   if (!rows.length) return;
   for (const post of rows) {
     const channel = (await getChannels())[post.platform]; // read each time: a refresh may have replaced its login
     if (!channel || channel.status !== 'connected' || channel.external_id !== post.channel_ext_id) {
-      if (['removing', 'inbox'].includes(post.state)) {
+      if (post.state === 'published' || (post.state === 'inbox' && channel?.status === 'connected')) {
+        await pool.query(`UPDATE posts SET next_at = 'infinity' WHERE id = $1`, [post.id]); // out already, through a login we no longer have
+      } else if (['removing', 'inbox'].includes(post.state)) {
         await pool.query(`UPDATE posts SET next_at = now() + interval '10 minutes', error = $2 WHERE id = $1`, [post.id, `${NAMES[post.platform]} is not connected`]);
       } else await giveUp(post, channel ? 'It needs to be reconnected to the same account' : 'It is not connected');
       continue;
     }
-    const adapter = PLATFORMS[post.platform];
+    const adapter = adapterOf(channel);
     try {
       await adapter.steps[post.state](await adapter.token(channel), post);
       await settleRun(post.run_id, post.take);
@@ -115,7 +126,7 @@ async function postFailed(channel, post, err) {
   );
   const again = (err instanceof PlatformError ? err.retryable : true) && rows[0].attempts < MAX_TRIES;
   if (again) return;
-  if (rows[0].state === 'inbox') await pool.query(`UPDATE posts SET next_at = 'infinity' WHERE id = $1`, [post.id]);
+  if (['inbox', 'published'].includes(rows[0].state)) await pool.query(`UPDATE posts SET next_at = 'infinity' WHERE id = $1`, [post.id]);
   else if (rows[0].state === 'removing') {
     await pool.query(`UPDATE posts SET next_at = now() + interval '6 hours' WHERE id = $1`, [post.id]);
     notify(post.show_id, `**Could not remove a skipped video from ${NAMES[post.platform]}:** ${titleOf(post)}. Check it there yourself. ${err.message}`);

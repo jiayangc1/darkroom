@@ -41,7 +41,7 @@ server: schedule, state, posting ◀──polls── maker (Linux container)
 |---|---|
 | YouTube | uploads early as private with a publish time; edits and lessons |
 | Instagram | publishes a Reel at the slot; edits only; Creator or Business account |
-| TikTok | sends a draft to your TikTok app, which you post; edits only; at most 5 unposted drafts a day |
+| TikTok | publishes at the slot through [Zernio](https://zernio.com), which TikTok has approved; edits only. Without `ZERNIO_API_KEY`: sends a draft to your TikTok app, which you post; at most 5 unposted drafts a day |
 
 ```
 maker/chess     edits: engine, Python tools, and the Remotion bundle both shows share
@@ -49,7 +49,7 @@ maker/opening   lessons: engine, script format, checker, voice and mix
 ```
 
 Server setup: set `ENGINE_SECRET` and the app keys for each platform (see `server/.env.example`), then connect them under
-Channels. TikTok uses a sandbox app with your own account as its target user, so it needs no app review. A new show starts switched off and in rehearsal: nothing goes public until both
+Channels. TikTok needs only a Zernio key (two accounts are free). For drafts instead, use a TikTok sandbox app with your own account as its target user. A new show starts switched off and in rehearsal: nothing goes public until both
 are changed under Show.
 
 Maker setup, on a Debian or Ubuntu container with 2 cores, 2 GB RAM and 20 GB disk:

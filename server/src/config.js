@@ -91,6 +91,7 @@ const config = {
     metaAppId: env.META_APP_ID || '',
     metaAppSecret: env.META_APP_SECRET || '',
     metaConfigId: env.META_CONFIG_ID || '',
+    zernioKey: env.ZERNIO_API_KEY || '',
     tiktokClientKey: env.TIKTOK_CLIENT_KEY || '',
     tiktokClientSecret: env.TIKTOK_CLIENT_SECRET || '',
   },
