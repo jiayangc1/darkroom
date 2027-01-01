@@ -10,6 +10,7 @@ import Keys from './pages/Keys.jsx';
 import Billing from './pages/Billing.jsx';
 import Settings from './pages/Settings.jsx';
 import Admin from './pages/admin/Admin.jsx';
+import Privacy from './pages/Privacy.jsx';
 import Today from './pages/engine/Today.jsx';
 import { Video, Videos } from './pages/engine/Videos.jsx';
 import Show from './pages/engine/Show.jsx';
@@ -86,6 +87,7 @@ export default function App({ config }) {
       element: <ClerkRoot config={config} />,
       children: [
         { path: '/', element: <Landing /> },
+        { path: '/privacy', element: <Privacy /> },
         { path: '/sign-in/*', element: <AuthPage><SignIn routing="path" path="/sign-in" /></AuthPage> },
         { path: '/sign-up/*', element: <AuthPage><SignUp routing="path" path="/sign-up" /></AuthPage> },
         {

@@ -15,7 +15,7 @@ for i in range(int(DUR*FPS)+2): c=int(i/FPS*SR)+n;s=np.abs(np.fft.rfft(p[c-n//2:
 q=np.log1p(np.array(q)*np.linspace(1,5,40));lo,hi=np.percentile(q,30),np.percentile(q,99);q=np.clip((q-lo)/(hi-lo),0,1)**1.5
 for i in range(1,len(q)):q[i]=np.maximum(q[i],q[i-1]*.87)
 json.dump(np.round(q,3).tolist(),open(J/'eq.json','w'))
-S={x.stem:load(x) for x in SFX.glob('*.mp3')};fx=np.zeros((N,2))
+S={x.stem:load(x) for x in SFX.glob('[!.]*.mp3')};fx=np.zeros((N,2))
 def put(k,b,g,dur=None,rate=1,end=False):
     y=S[k]
     if not end: e=np.abs(y).max(1);y=y[max(0,int(np.argmax(e>e.max()*.25))-96):]
