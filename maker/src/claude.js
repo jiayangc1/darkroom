@@ -32,15 +32,21 @@ export async function ask(schema, content, signal, { effort = 'medium', minutes 
 
 const Tags = z.array(z.string()).describe('Four or five hashtags for this platform without the #, from broad (chess) to specific to this video');
 
+/** What goes under the video on Instagram and TikTok. Each is written for how people use that platform. */
+export const Captions = {
+  instagram: z.string().describe('Instagram caption: a hook of at most 90 characters on the first line, a blank line, one or two short lines about the idea, a blank line, then a question people can answer in a comment. At most two emoji, no hashtags, at most 500 characters'),
+  instagramTags: Tags,
+  tiktok: z.string().describe('TikTok caption: one or two casual sentences that make someone watch to the end, with words people search for. At most one emoji, no hashtags, at most 150 characters'),
+  tiktokTags: Tags,
+};
+export const CAPTION_RULE = 'Each platform gets its own words, written for how people use it, not the same text three times. None of them may give the last move away or ask for likes.';
+
 const Words = z.object({
   top: z.string().describe('First on-screen line, capitals, at most 14 characters'),
   main: z.string().describe('Second, big coloured on-screen line, capitals, at most 12 characters'),
   title: z.string().describe('YouTube Shorts title, at most 80 characters, no hashtags'),
   description: z.string().describe('YouTube description: two or three plain sentences. The first says what happens using words people search for, like the mate pattern or "queen sacrifice". No hashtags, no links'),
-  instagram: z.string().describe('Instagram caption: a hook of at most 90 characters on the first line, a blank line, one or two short lines about the idea, a blank line, then a question people can answer in a comment. At most two emoji, no hashtags, at most 500 characters'),
-  instagramTags: Tags,
-  tiktok: z.string().describe('TikTok caption: one or two casual sentences that make someone watch to the end, with words people search for. At most one emoji, no hashtags, at most 150 characters'),
-  tiktokTags: Tags,
+  ...Captions,
 });
 
 /** @param {{ line: object, song: object, history: object[] }} ctx */
@@ -56,7 +62,7 @@ ${JSON.stringify(facts, null, 1)}
 
 The on-screen title is two short lines that read as one phrase and tell this line's story, like "KIDNAP / THE KING" for a king dragged across the board or "SLEEPER / AGENT" when a piece that never moved gives mate. The YouTube title should make a chess player want to see how it ends, without giving the last move away.
 
-Each platform gets its own words, written for how people use it, not the same text three times. None of them may give the last move away or ask for likes.
+${CAPTION_RULE}
 
 Earlier on-screen titles, so this one is different:
 ${history.slice(-60).map((h) => h.title).filter(Boolean).join('\n') || '(none yet)'}`, signal);
@@ -65,7 +71,7 @@ ${history.slice(-60).map((h) => h.title).filter(Boolean).join('\n') || '(none ye
   if (!top || !main || top.length > 18 || main.length > 16 || !w.title.trim() || w.title.length > 100) throw new Error('Claude wrote words that do not fit');
   return {
     top, main, title: w.title.trim(), description: w.description.trim(),
-    captions: { instagram: withTags(w.instagram, w.instagramTags), tiktok: withTags(w.tiktok, w.tiktokTags) },
+    captions: captionsOf(w),
   };
 }
 
@@ -73,6 +79,8 @@ const withTags = (words, tags) => {
   const clean = [...new Set(tags.map((t) => t.toLowerCase().replace(/[^\p{L}\p{N}_]/gu, '')).filter(Boolean))].slice(0, 5);
   return `${words.trim()}\n\n${clean.map((t) => `#${t}`).join(' ')}`.trim();
 };
+
+export const captionsOf = (w) => ({ instagram: withTags(w.instagram, w.instagramTags), tiktok: withTags(w.tiktok, w.tiktokTags) });
 
 const Look = z.object({
   ok: z.boolean().describe('true when the video is fit to post'),

@@ -5,7 +5,7 @@ import { countdown, dayText, isWide, PLATFORM, timeIn, WORKING } from '../../eng
 import StateTag from './StateTag.jsx';
 
 const STEPS = {
-  chess: [['song', 'Song'], ['mate', 'Checkmate'], ['words', 'Words'], ['plan', 'Edit'], ['render', 'Render'], ['check', 'Check']],
+  chess: [['song', 'Song'], ['format', 'Style'], ['mate', 'Game'], ['words', 'Words'], ['plan', 'Edit'], ['render', 'Render'], ['check', 'Check']],
   opening: [
     ['opening', 'Opening'], ['research', 'Research'], ['script', 'Script'], ['voice', 'Voice'], ['music', 'Music'], ['plan', 'Timing'], ['render', 'Render'], ['check', 'Check'],
   ],

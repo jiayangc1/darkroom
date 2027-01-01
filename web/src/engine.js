@@ -44,6 +44,20 @@ export function useEngine(path, every = 0) {
 }
 
 export const PLATFORM = { youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok' };
+/** Styles of chess edit: name, and what it looks like. */
+export const FORMAT = {
+  misclick: ['Misclick', 'Ten seconds, plain board, one caption. Goes grey when the trap closes.'],
+  opening: ['Opening', 'A full opening with a rating on every move and a title card.'],
+  trick: ['Quick mate', 'Checkmate in a few moves, step by step on a bright board.'],
+  puzzle: ['Puzzle', 'Find the mate against a countdown, then the answer.'],
+  anime: ['Manga', 'Black-and-white panels for every attacking move.'],
+  soldier: ['Lone soldier', 'One piece under the moon, slow and in perspective.'],
+  review: ['Game review', 'Eval bar, move ratings and a coach who reacts.'],
+  kingwalk: ['King walk', 'The camera follows the king as he is dragged across the board.'],
+  hungry: ['Hungry piece', 'One greedy piece with a bib and fork eats its way to mate.'],
+  arcade: ['Boss fight', 'A pixel arcade fight where the king has a health bar.'],
+  phonk: ['Phonk drop', 'The original neon edit. Only used when you pick it.'],
+};
 export const isWide = (run) => run.show.type === 'opening';
 
 export const WORKING = ['making', 'rendering', 'checking', 'ready', 'posting'];

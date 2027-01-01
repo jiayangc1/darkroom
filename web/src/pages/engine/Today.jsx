@@ -3,7 +3,7 @@ import { Link } from 'react-router';
 import { Clapperboard } from 'lucide-react';
 import { api, errorText } from '../../api.js';
 import { ago } from '../../format.js';
-import { countdown, PLATFORM, useEngine, WORKING } from '../../engine.js';
+import { countdown, FORMAT, PLATFORM, useEngine, WORKING } from '../../engine.js';
 import RunPanel from '../../components/engine/RunPanel.jsx';
 import RunCard from '../../components/engine/RunCard.jsx';
 import WeekStrip from '../../components/engine/WeekStrip.jsx';
@@ -38,13 +38,14 @@ function notices({ shows, channels, maker, renderer, songs }) {
 export default function Today() {
   const { data, error, reload } = useEngine(`?tz=${encodeURIComponent(ZONE)}`, pace);
   const [making, setMaking] = useState(false);
+  const [style, setStyle] = useState('');
   const [makeError, setMakeError] = useState(null);
 
   const makeOne = async (show) => {
     setMaking(true);
     setMakeError(null);
     try {
-      await api.post(`/engine/shows/${show.id}/make`);
+      await api.post(`/engine/shows/${show.id}/make`, show.type === 'chess' && style ? { format: style } : {});
       await reload();
     } catch (e) {
       setMakeError(errorText(e));
@@ -64,6 +65,10 @@ export default function Today() {
         <div className="flex flex-wrap items-center justify-between gap-4">
           <p className="text-dim">{next ? `Next: ${next.show.toLowerCase()} ${countdown(next.postAt)}` : 'Nothing is scheduled'}</p>
           <div className="flex flex-wrap gap-2">
+            <select className="field w-auto" aria-label="Style of edit" value={style} onChange={(e) => setStyle(e.target.value)}>
+              <option value="">Random style</option>
+              {shows.find((s) => s.type === 'chess').formats.map((k) => <option key={k} value={k}>{FORMAT[k]?.[0] || k}</option>)}
+            </select>
             {shows.map((s) => <button key={s.id} className="btn" onClick={() => makeOne(s)} disabled={making}><Clapperboard size={14} /> {s.type === 'opening' ? 'Make a lesson' : 'Make an edit'}</button>)}
           </div>
         </div>

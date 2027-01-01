@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { useSearchParams } from 'react-router';
 import { api, errorText } from '../../api.js';
-import { PLATFORM, useEngine } from '../../engine.js';
+import { FORMAT, PLATFORM, useEngine } from '../../engine.js';
 import Switch from '../../components/engine/Switch.jsx';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -27,7 +27,7 @@ function Form({ show, channels, onSaved }) {
   const lesson = show.type === 'opening';
   const [f, setF] = useState({
     startTime: show.startTime, postTime: show.postTime, timezone: show.timezone, days: show.days,
-    handle: show.settings.handle || '', hashtags: (show.settings.hashtags || []).join(' '), themes: show.settings.themes || [], notifyUrl: show.settings.notifyUrl || '',
+    handle: show.settings.handle || '', hashtags: (show.settings.hashtags || []).join(' '), formats: show.settings.formats || [], themes: show.settings.themes || [], notifyUrl: show.settings.notifyUrl || '',
     platforms: show.settings.platforms || ['youtube'], queue: (show.settings.queue || []).join('\n'), voice: show.settings.voice || '',
   });
   const [status, setStatus] = useState(null);
@@ -57,7 +57,7 @@ function Form({ show, channels, onSaved }) {
       startTime: f.startTime, postTime: f.postTime, timezone: f.timezone, days: f.days,
       settings: {
         hashtags: f.hashtags.split(/[\s,]+/).filter(Boolean), notifyUrl: f.notifyUrl, platforms: f.platforms,
-        ...(lesson ? { queue: f.queue.split('\n'), voice: f.voice.trim() } : { handle: f.handle.trim(), themes: f.themes }),
+        ...(lesson ? { queue: f.queue.split('\n'), voice: f.voice.trim() } : { handle: f.handle.trim(), formats: f.formats, themes: f.themes }),
       },
     });
     setStatus(ok ? 'saved' : null);
@@ -119,8 +119,17 @@ function Form({ show, channels, onSaved }) {
         </Section>
       )}
 
-      {!lesson && <Section title="Look" hint="Pick none to use them all.">
-        <div className="flex flex-wrap gap-2">
+      {!lesson && <Section title="Styles" hint="Each video gets a random one of these, never one from the last few days. Pick none to use the ten new styles.">
+        <div className="grid gap-x-6 gap-y-3 sm:grid-cols-2">
+          {show.formats.map((k) => (
+            <label key={k} className="flex items-start gap-3">
+              <input type="checkbox" className="mt-1 h-4 w-4 accent-safelight" checked={f.formats.includes(k)} onChange={() => flip('formats', k)} />
+              <span>{FORMAT[k]?.[0] || k}<span className="block text-sm text-dim">{FORMAT[k]?.[1]}</span></span>
+            </label>
+          ))}
+        </div>
+        {f.formats.includes('phonk') && <p className="mb-2 mt-6 text-sm">Colours for Phonk drop</p>}
+        <div className={`flex-wrap gap-2 ${f.formats.includes('phonk') ? 'flex' : 'hidden'}`}>
           {show.themes.map((t) => {
             const on = f.themes.includes(t);
             return (

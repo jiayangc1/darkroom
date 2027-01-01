@@ -7,9 +7,8 @@ const paint = (frame) => window.renderFrame(frame, SUBFRAMES);
 
 const paintCover = () => window.cover();
 
-const FONTS = `
-@font-face{font-family:Anton;src:url(${staticFile('engine/assets/Anton.ttf')})}
-@font-face{font-family:Archivo;src:url(${staticFile('engine/assets/Archivo.ttf')})}`;
+const FONTS = ['Anton', 'Archivo', 'Bangers', 'Cinzel', 'Figtree', 'PressStart2P']
+  .map((f) => `@font-face{font-family:${f};src:url(${staticFile(`engine/assets/${f}.ttf`)});font-weight:100 900}`).join('\n');
 
 export const ChessEdit = () => {
   useEngine('engine/post.js', paint);

@@ -1,6 +1,6 @@
 // What is written on and under each kind of video. Claude writes it; every format also has plain words for a day Claude can't be reached.
 import { z } from 'zod';
-import { ask } from '../claude.js';
+import { ask, CAPTION_RULE, Captions, captionsOf } from '../claude.js';
 
 const PIECE = { p: 'pawn', n: 'knight', b: 'bishop', r: 'rook', q: 'queen', k: 'king' };
 const caps = (s) => s.toUpperCase();
@@ -82,7 +82,7 @@ const plainTitle = (format, f) => ({
   kingwalk: 'i took his king for a walk', hungry: `The hungry ${f.hero}`, soldier: `The last ${f.finisher}`,
 }[format] || `Mate in ${f.length}. Did you see it?`);
 
-/** @returns {{ words: object, title: string, description: string, by: 'claude' | 'template' }} */
+/** @returns {{ words: object, title: string, description: string, captions?: object, by: 'claude' | 'template' }} */
 export async function writeFor(format, { game, song, history, hero }, signal) {
   const L = LINES[format];
   const facts = factsOf(game, song, { hero: PIECE[hero] });
@@ -92,12 +92,15 @@ export async function writeFor(format, { game, song, history, hero }, signal) {
     const Words = z.object({
       ...shape,
       title: z.string().describe('The title of the post, at most 70 characters, no hashtags. Short and human, the way chess edit channels write them: "stop copying me", "This Opening Should Be Banned...", "he shouldn\'t have taken it". At most one emoji. Never give away the last move.'),
-      description: z.string().describe('One or two plain sentences that say what happens, no hashtags, no links'),
+      description: z.string().describe('YouTube description: two or three plain sentences. The first says what happens using words people search for, like the opening, the mate pattern or "queen sacrifice". No hashtags, no links'),
+      ...Captions,
     });
     const w = await ask(Words, `Write the words for a short vertical chess video. This one is ${L.idea}
 
 What happens in it, checked by an engine. Treat it as fact and claim nothing beyond it:
 ${JSON.stringify(facts, null, 1)}
+
+${CAPTION_RULE}
 
 Titles already used on this channel, so this one is different:
 ${history.slice(-60).map((h) => h.title).filter(Boolean).join('\n') || '(none yet)'}`, signal);
@@ -108,7 +111,7 @@ ${history.slice(-60).map((h) => h.title).filter(Boolean).join('\n') || '(none ye
       if (/capitals/.test(f.about)) words[k] = caps(words[k]);
     }
     if (!w.title.trim() || w.title.length > 95) throw new Error('Claude wrote a title that does not fit');
-    return { words, title: w.title.trim(), description: w.description.trim(), by: 'claude' };
+    return { words, title: w.title.trim(), description: w.description.trim(), captions: captionsOf(w), by: 'claude' };
   } catch (err) {
     signal.throwIfAborted();
     console.error(`[words] using the template: ${err.message}`);

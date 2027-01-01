@@ -94,7 +94,9 @@ def trap(t):
     # the bite: the other side's worst move after theory
     D = [i for i, d in enumerate(L) if d['side'] == 'D' and i >= min(3, t['book'] - 1)] or [i for i, d in enumerate(L) if d['side'] == 'D']
     bite = max(D, key=lambda i: (L[i]['loss'] if i + 1 < len(L) else 0))
-    return finish(L, b, side, chess.STARTING_FEN, id='trap-' + t['id'], name=t['name'], hook=t['hook'], bite=bite, title=t['name'].title(), credit=None, length=(len(L) + 1) // 2)
+    c = chess.Board()
+    for s in sans[:bite + 1]: c.push_san(s)
+    return finish(L, b, side, chess.STARTING_FEN, cover_fen=c.fen(), id='trap-' + t['id'], name=t['name'], hook=t['hook'], bite=bite, title=t['name'].title(), credit=None, length=(len(L) + 1) // 2)
 
 
 def puzzles(themes):
