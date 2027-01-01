@@ -56,10 +56,10 @@ async function payload(task) {
   const base = { ...out, type: r.type, run: { id: r.id, take: r.take }, settings: r.settings };
   if (task.kind === 'check') return { ...base, videoUrl: r.output_url, video: r.video, content: r.content };
   const history = await pool.query(
-    `SELECT to_char(created_at, 'YYYY-MM-DD') AS date, song, artist, position, fen, theme, title FROM show_history WHERE show_id = $1 ORDER BY id`,
+    `SELECT to_char(created_at, 'YYYY-MM-DD') AS date, song, artist, position, fen, theme, format, title FROM show_history WHERE show_id = $1 ORDER BY id`,
     [r.show_id],
   );
-  return { ...base, history: history.rows, songs: await songChoices(TYPES[r.type].songs) };
+  return { ...base, history: history.rows, format: r.content?.format || null, songs: await songChoices(TYPES[r.type].songs) };
 }
 
 /** Take the next task. Videos come before song work. */
@@ -144,7 +144,7 @@ async function completeMake(task, r) {
   const content = {
     title: str(r.title, 100), description: str(r.description, 4900), screenTitle: str(r.screenTitle, 80),
     song: str(r.song, 200), artist: str(r.artist, 200), position: safeName(r.position), credit: str(r.credit, 300), fen: str(r.fen, 120),
-    theme: str(r.theme, 40), line: str(r.line, 400), length: Number(r.length) || null, wordsBy: r.wordsBy === 'claude' ? 'claude' : 'template', note: str(r.note, 300) || null,
+    theme: str(r.theme, 40), format: safeName(r.format) || null, line: str(r.line, 400), length: Number(r.length) || null, wordsBy: r.wordsBy === 'claude' ? 'claude' : 'template', note: str(r.note, 300) || null,
   };
   if (!content.title || !content.position) throw new HttpError(400, 'bad_request', 'title and position are required');
   const thumb = await storeImage(r.thumbnail, `posters/${task.run_id}-${task.take}-thumb.jpg`);
@@ -168,9 +168,9 @@ async function completeMake(task, r) {
       );
       if (!rows[0]) throw lost();
       await c.query(
-        `INSERT INTO show_history (show_id, run_id, take, song, artist, position, fen, theme, title)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9) ON CONFLICT (run_id, take) DO NOTHING`,
-        [rows[0].show_id, task.run_id, task.take, content.song, content.artist, content.position, content.fen, content.theme, content.screenTitle],
+        `INSERT INTO show_history (show_id, run_id, take, song, artist, position, fen, theme, title, format)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10) ON CONFLICT (run_id, take) DO NOTHING`,
+        [rows[0].show_id, task.run_id, task.take, content.song, content.artist, content.position, content.fen, content.theme, content.screenTitle, content.format],
       );
       await c.query('UPDATE songs SET last_used_at = now() WHERE id = ANY($1)', [songIds]);
       // An opening asked for by name is done; take it off the list.

@@ -12,6 +12,8 @@ import * as youtube from '../engine/youtube.js';
 import { NAMES } from '../engine/posts.js';
 import { startConnect } from './oauth.js';
 
+/** Styles of edit, in the order they are offered. Made in maker/src/formats; `phonk` is the original edit. */
+const FORMATS = ['misclick', 'opening', 'trick', 'puzzle', 'anime', 'soldier', 'review', 'kingwalk', 'hungry', 'arcade', 'phonk'];
 const THEMES = ['uranium', 'ultraviolet', 'magma', 'ice', 'rose', 'toxicgold'];
 const router = Router();
 router.use((req, _res, next) => next(req.isAdmin ? undefined : new HttpError(404, 'not_found', 'Not found')));
@@ -46,7 +48,7 @@ const runPublic = (r) => ({
 });
 const showPublic = (s) => ({
   id: s.id, type: s.type, name: s.name, enabled: s.enabled, rehearsal: s.rehearsal, approval: s.approval, timezone: s.timezone,
-  startTime: s.start_time, postTime: s.post_time, days: s.days, settings: s.settings, themes: s.type === 'chess' ? THEMES : [],
+  startTime: s.start_time, postTime: s.post_time, days: s.days, settings: s.settings, themes: s.type === 'chess' ? THEMES : [], formats: s.type === 'chess' ? FORMATS : [],
 });
 const channelPublic = (c) => (c ? { title: c.title, status: c.status, error: c.error, connectedAt: c.connected_at, drafts: draftsOnly(c.platform, c) } : null);
 const channelsPublic = async () => {
@@ -117,7 +119,9 @@ router.post('/shows/:id/make', h(async (req, res) => {
   const show = await getShow(id(req));
   const busy = await pool.query(`SELECT 1 FROM runs WHERE show_id = $1 AND kind = 'manual' AND state IN ('making', 'rendering', 'checking')`, [show.id]);
   if (busy.rows[0]) throw new HttpError(409, 'busy', 'One is already being made on request');
-  const run = await tx((c) => createRun(c, show, { kind: 'manual' }));
+  const format = show.type === 'chess' && req.body?.format ? String(req.body.format) : null;
+  if (format && !FORMATS.includes(format)) throw bad('Unknown style');
+  const run = await tx((c) => createRun(c, show, { kind: 'manual', format }));
   res.status(201).json(runPublic(await getRun(run.id)));
 }));
 
@@ -196,6 +200,7 @@ router.patch('/shows/:id', h(async (req, res) => {
   }
   const set = b.settings || {};
   if (set.themes !== undefined) s.settings.themes = (Array.isArray(set.themes) ? set.themes : []).filter((t) => THEMES.includes(t));
+  if (set.formats !== undefined) s.settings.formats = (Array.isArray(set.formats) ? set.formats : []).filter((f) => FORMATS.includes(f));
   if (set.topUp !== undefined) s.settings.topUp = set.topUp === true;
   if (set.platforms !== undefined) {
     const allowed = cur.type === 'opening' ? ['youtube'] : PLATFORMS;

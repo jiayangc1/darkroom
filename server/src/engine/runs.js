@@ -24,7 +24,7 @@ export async function engineAccount() {
 const SHOWS = {
   chess: {
     name: 'Chess edits', days: [0, 1, 2, 3, 4, 5, 6],
-    settings: { platforms: ['youtube', 'instagram', 'tiktok'], themes: [], handle: '', hashtags: ['#chess', '#phonk', '#shorts'], topUp: true, notifyUrl: '' },
+    settings: { platforms: ['youtube', 'instagram', 'tiktok'], formats: [], themes: [], handle: '', hashtags: ['#chess', '#phonk', '#shorts'], topUp: true, notifyUrl: '' },
   },
   opening: {
     name: 'Opening lessons', days: [6],
@@ -54,17 +54,17 @@ export async function addTask(c, { kind, runId = null, take = null, songId = nul
 
 /**
  * Start a run. A daily run gets that day's posting slot (the next day's when the posting time is
- * earlier than the start time); a manual one has no slot. Returns null if the day already has a run.
+ * earlier than the start time); a manual one has no slot. `format` asks for one style of edit instead of a random one. Returns null if the day already has a run.
  */
-export async function createRun(c, show, { kind, localDate = null }) {
+export async function createRun(c, show, { kind, localDate = null, format = null }) {
   const { rows } = await c.query(
-    `INSERT INTO runs (id, show_id, kind, local_date, post_at)
-     SELECT $1::uuid, $2::uuid, $3::text, d.day,
+    `INSERT INTO runs (id, show_id, kind, content, local_date, post_at)
+     SELECT $1::uuid, $2::uuid, $3::text, $8::jsonb, d.day,
             CASE WHEN $3::text = 'daily' THEN
               ((d.day + CASE WHEN $6::time < $5::time THEN 1 ELSE 0 END) + $6::time) AT TIME ZONE $7::text END
        FROM (SELECT coalesce($4::date, (now() AT TIME ZONE $7::text)::date) AS day) d
      ON CONFLICT (show_id, local_date) WHERE kind = 'daily' DO NOTHING RETURNING *`,
-    [randomUUID(), show.id, kind, localDate, show.start_time, show.post_time, show.timezone],
+    [randomUUID(), show.id, kind, localDate, show.start_time, show.post_time, show.timezone, format ? { format } : {}],
   );
   if (rows[0]) await addTask(c, { kind: 'make', runId: rows[0].id, take: rows[0].take });
   return rows[0] || null;
