@@ -11,6 +11,7 @@ import Billing from './pages/Billing.jsx';
 import Settings from './pages/Settings.jsx';
 import Admin from './pages/admin/Admin.jsx';
 import Privacy from './pages/Privacy.jsx';
+import Terms from './pages/Terms.jsx';
 import Today from './pages/engine/Today.jsx';
 import { Video, Videos } from './pages/engine/Videos.jsx';
 import Shows from './pages/engine/Shows.jsx';
@@ -88,6 +89,7 @@ export default function App({ config }) {
       children: [
         { path: '/', element: <Landing /> },
         { path: '/privacy', element: <Privacy /> },
+        { path: '/terms', element: <Terms /> },
         { path: '/sign-in/*', element: <AuthPage><SignIn routing="path" path="/sign-in" /></AuthPage> },
         { path: '/sign-up/*', element: <AuthPage><SignUp routing="path" path="/sign-up" /></AuthPage> },
         {
