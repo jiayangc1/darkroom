@@ -92,10 +92,28 @@ The style is deliberate: a wooden board on the left, a blue background, captions
 Broken means: a blank frame, a missing board or pieces, text that is cut off or runs over other text or the board, or an unreadable caption.`,
 };
 
-export async function lookAt(type, sheet, count, signal) {
+/** How each edit format is meant to look, so its style is not reported as a fault. */
+const STYLES = {
+  misclick: 'A plain flat board across the middle with black above and below, a mouse cursor, and one lowercase line of text across the board that is meant to overlap the pieces. Later frames are black and white on purpose, without the line.',
+  opening: 'Close, tilted views of a grey board with parts outside the frame, a small rating badge on the piece that moved, dark golden close-ups with glowing rings, and one title card with a large emblem over a dimmed board.',
+  trick: 'A bright page with a headline on top, a board with an arrow, and numbered boxes below that start as question marks. The last frames have a tilted CHECKMATE banner over part of the board, and confetti.',
+  puzzle: 'A board on top and a large cartoon king below it, with a countdown. The text at the top changes when the answer is played.',
+  anime: 'Black-and-white manga with one accent colour: speed lines, dot shading, huge pieces with angry eyes in slanted panels that cover the board, and sound words such as BAM.',
+  soldier: 'A dark chessboard in perspective at night, seen from low angles, with black bars at the top and bottom, a moon, one piece in a red scarf, and an orange sunrise at the end. Most of the frame is dark on purpose.',
+  review: 'A chess site\'s review screen: eval bar on the left, a coloured card with the move\'s rating, a cartoon coach with a speech bubble, a graph, and a results card at the end.',
+  kingwalk: 'Close views that follow the king, orange marks where he has been, STEP counters over the board, and a full board with his route at the end.',
+  hungry: 'A cartoon piece with a bib and fork on a title card, orange arrows, a strongly coloured board, and a dinner table with pieces on plates.',
+  arcade: 'A pixel-art arcade game with health bars, blocky text, scan lines and damage numbers. Text over the board is part of the game.',
+};
+
+export async function lookAt(type, sheet, count, signal, format = null) {
+  const style = STYLES[format];
+  const about = style
+    ? `a finished vertical chess video that is about to be posted automatically. Decide whether anything is visibly broken.\n\nThe style is deliberate: ${style} Frames caught mid-move can have motion blur, flashes, sparks or a piece in the air.\n\nBroken means: a blank frame, missing pieces or board, garbled text, or text cut off by the edge of the frame.`
+    : LOOKS[type];
   return ask(Look, [
     { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: (await readFile(sheet)).toString('base64') } },
-    { type: 'text', text: `These are ${count} frames, in order left to right then top to bottom, from ${LOOKS[type]} Report only what you can actually see. If it is merely not to your taste, it is ok.` },
+    { type: 'text', text: `These are ${count} frames, in order left to right then top to bottom, from ${about} Report only what you can actually see. If it is merely not to your taste, it is ok.` },
   ], signal);
 }
 

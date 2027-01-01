@@ -1,5 +1,5 @@
-"""game.py --want trap|short|long|walk|hungry|soldier|puzzle|mate -o game.json [--id ID] : picks an unused game, proves it and grades every move.
-`trap`, `short` and `long` start from move 1 (references/traps.py); the others are forced mates (references/famous.json and lichess puzzles)."""
+"""game.py --want trap|bait|short|long|walk|hungry|soldier|puzzle|mate -o game.json [--id ID] : picks an unused game, proves it and grades every move.
+`trap`, `bait`, `short` and `long` start from move 1 (references/traps.py); the others are forced mates (references/famous.json and lichess puzzles)."""
 import argparse, io, json, math, pathlib, random, sys, time, urllib.request
 import chess, chess.engine, chess.pgn
 from common import history, stockfish
@@ -139,15 +139,17 @@ def forced(c):
     if line['problems']: raise ValueError(line['problems'][0])
     b = chess.Board(c['fen']); side = b.turn
     L, b, _ = grade(c['fen'], [d['san'] for d in line['moves']], side, 0, .2)
+    for d in L:  # build() proved every one of these moves with a longer search than the grading gets
+        if d['side'] == 'A' and d['cls'] in ('inaccuracy', 'mistake', 'blunder', 'good'): d['cls'] = 'best'
     return finish(L, b, side, c['fen'], id=c['id'], title=c.get('title'), credit=c.get('credit'), rating=c.get('rating'), length=(len(L) + 1) // 2)
 
 
 if __name__ == '__main__':
-    a = argparse.ArgumentParser(); a.add_argument('--want', default='trap'); a.add_argument('--id'); a.add_argument('-o', default='game.json'); a.add_argument('--tries', type=int, default=6); a = a.parse_args()
+    a = argparse.ArgumentParser(); a.add_argument('--want', default='trap'); a.add_argument('--id'); a.add_argument('-o', default='game.json'); a.add_argument('--tries', type=int, default=6); a.add_argument('--mate-only', action='store_true'); a = a.parse_args()
     H = history(); used = {h.get('position'): i for i, h in enumerate(H)}; recent = {k for k, i in used.items() if i >= len(H) - 20}
-    if a.want in ('trap', 'short', 'long'):
-        fits = {'trap': lambda n: n <= 24, 'short': lambda n: n <= 16, 'long': lambda n: n >= 15}[a.want]
-        C = [t for t in TRAPS if (t['id'] == a.id if a.id else fits(len(t['moves'].split())) and 'trap-' + t['id'] not in recent)]
+    if a.want in ('trap', 'bait', 'short', 'long'):
+        fits = {'trap': lambda n: n <= 24, 'bait': lambda n: 8 <= n <= 16, 'short': lambda n: n <= 16, 'long': lambda n: n >= 15}[a.want]
+        C = [t for t in TRAPS if (t['id'] == a.id if a.id else fits(len(t['moves'].split())) and (not a.mate_only or t['moves'].endswith('#')) and 'trap-' + t['id'] not in recent)]
         random.shuffle(C); C.sort(key=lambda t: used.get('trap-' + t['id'], -1)); make = trap
     else:
         themes, (lo, hi), score = WANT[a.want]; C = []

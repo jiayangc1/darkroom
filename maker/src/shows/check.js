@@ -10,7 +10,7 @@ import { lookAt } from '../claude.js';
 import { dirOf, readJson } from './common.js';
 
 const FORMATS = {
-  chess: { width: 1080, height: 1920, loud: -11, tile: 360, grid: 'tile=4x3', poster: '0.8' },
+  chess: { width: 1080, height: 1920, loud: -11, tile: 360, grid: 'tile=4x3', poster: '1.2' },
   opening: { width: 1920, height: 1080, loud: -14, tile: 640, grid: 'tile=3x4', poster: '3' },
 };
 const SHEET = 12;
@@ -54,7 +54,7 @@ export async function check(task, { signal, step }) {
   await run('ffmpeg', ['-v', 'error', '-y', '-ss', want.poster, '-i', mp4, '-frames:v', '1', '-vf', 'scale=720:-2', '-q:v', '4', poster], { signal });
 
   try {
-    const look = await lookAt(task.type, sheet, times.length, signal);
+    const look = await lookAt(task.type, sheet, times.length, signal, task.content?.format);
     if (!look.ok) problems.push(...(look.problems.length ? look.problems : ['Claude thought it looked broken but did not say why']));
   } catch (err) {
     signal.throwIfAborted();
@@ -70,6 +70,7 @@ async function keyTimes(dir, seconds) {
   const last = seconds - 0.1;
   if (!existsSync(path.join(dir, 'edit.json'))) return Array.from({ length: SHEET }, (_, i) => (last * i) / (SHEET - 1));
   const edit = await readJson(path.join(dir, 'edit.json'));
+  if (edit.check) return Array.from({ length: SHEET }, (_, i) => Math.min(last, edit.check[Math.round(((edit.check.length - 1) * i) / (SHEET - 1))] * edit.B));
   const { stdout } = await run(config.python, [path.join(import.meta.dirname, '../../chess/scripts/keybeats.py'), dir]);
   const beats = stdout.trim().split(/\s+/).map(Number);
   const pick = Array.from({ length: SHEET }, (_, i) => beats[Math.round(((beats.length - 1) * i) / (SHEET - 1))]);

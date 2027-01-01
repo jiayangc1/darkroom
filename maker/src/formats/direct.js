@@ -328,7 +328,7 @@ function arcade(D) {
 
 /** Each format: what it is, the game it needs (game.py --want), and how it is timed. */
 export const FORMATS = {
-  misclick: { want: 'short', direct: misclick, looks: 3 },
+  misclick: { want: 'bait', direct: misclick, looks: 3 },
   opening: { want: 'long', direct: opening, looks: 5 },
   trick: { want: 'short', direct: trick, looks: 4, mateOnly: true },
   puzzle: { want: 'puzzle', direct: puzzle, looks: 4 },
