@@ -1,0 +1,27 @@
+// Find the mate: a position, five ticks of a clock, and the hunted king sweating underneath. The answer lands on the drop.
+import { B, E, G, H, KING, LAST, POST, T, TX, W, X, arrow, back, badge, beatPulse, clamp, dot, drawPieces, face, fillSq, flashes, grad, grid, handle, keyOf, lastMove, mine, outC, outQ, pick, PLY, pose, ready, rgba, ringAt, round, screen, shake, sparks, squareOf, ss, stand, text, TAU, wipe, world } from './kit.js';
+
+const LOOK = [['#f0d9b5', '#b58863', '#14100c', '#ffcf3a'], ['#dfe9f2', '#5f86a8', '#070d14', '#4fd2ff'], ['#eceadf', '#6e8f5a', '#0a1008', '#b6ff4a'], ['#efe2ee', '#96668f', '#12080f', '#ff6ad0']];
+const [L, D, BG, AC] = pick(LOOK), BY = .405, motion = { hop: .32, squash: .3 };
+export const init = () => ready('cartoon', ['Anton', 'Archivo', 'Figtree']);
+function stage(b, t) { // the lower third: the king that is about to lose, then the piece that did it
+  const solving = b < T.drop, done = b >= LAST.b, n = clamp((b - T.from) / (T.tick * 5)), y = 1605, hit = beatPulse(b); screen(); X.save(); X.beginPath(); X.rect(0, 1305, W, H - 1305); X.clip(); const g = X.createLinearGradient(0, 1305, 0, H); g.addColorStop(0, rgba(BG)); g.addColorStop(1, rgba(AC, .25)); X.fillStyle = g; X.fillRect(0, 1305, W, H);
+  const cone = X.createLinearGradient(0, 1305, 0, 1800); cone.addColorStop(0, rgba(AC, .35)); cone.addColorStop(1, rgba(AC, 0)); X.fillStyle = cone; X.beginPath(); X.moveTo(W / 2 - 90, 1305); X.lineTo(W / 2 + 90, 1305); X.lineTo(W / 2 + 430, 1850); X.lineTo(W / 2 - 430, 1850); X.fill();
+  const key = done && E.mate ? keyOf(LAST.id, b) : keyOf(KING, b), mood = done ? 'cool' : solving ? (n < .35 ? 'smug' : 'scared') : 'scared', f = solving ? ss(.3, 1, n) : 1, px = done ? 0 : Math.sin(t * 70) * 9 * f, d = (b - LAST.b) / .7; X.translate(W / 2 + px, y + (done ? (1 - back(d)) * 500 : 0)); X.scale(1 + .03 * hit, 1 - .035 * hit + .02); X.fillStyle = 'rgba(0,0,0,.5)'; X.beginPath(); X.ellipse(0, 205, 190, 34, 0, 0, TAU); X.fill(); stand(X, key, 470); face(X, key, mood, { t, size: 470, look: [Math.sin(t * (solving ? 2 : 9)), -.9] });
+  if (!done && f > .2) for (let i = 0; i < 4; i++) { const q = (t * 1.1 + i * .27) % 1, s = i % 2 ? 1 : -1; X.fillStyle = `rgba(130,215,255,${f * Math.sin(q * Math.PI)})`; const x = s * (150 + q * 50 + i * 12), yy = -90 + q * 190; X.beginPath(); X.moveTo(x, yy - 26); X.quadraticCurveTo(x + 20, yy + 6, x, yy + 14); X.quadraticCurveTo(x - 20, yy + 6, x, yy - 26); X.fill(); } X.restore();
+}
+function clock(b) { // five beats to find it
+  if (b > T.drop + .4) return; const i = Math.min(4, Math.floor((b - T.from) / T.tick)), n = clamp((b - T.from) / (T.tick * 5)), x = W - 150, y = 1440, k = back(b / .8) * (1 - ss(T.drop - .2, T.drop + .2, b)), tick = i >= 0 ? 1 - outQ(((b - T.from) % T.tick) / .6) : 0; X.save(); X.translate(x, y); X.scale(k * (1 + tick * .22), k * (1 + tick * .22)); X.fillStyle = 'rgba(0,0,0,.65)'; X.beginPath(); X.arc(0, 0, 92, 0, TAU); X.fill(); X.lineWidth = 15; X.strokeStyle = 'rgba(255,255,255,.14)'; X.stroke(); X.strokeStyle = n > .6 ? '#ff3b30' : AC; X.lineCap = 'round'; X.beginPath(); X.arc(0, 0, 92, -Math.PI / 2, -Math.PI / 2 + TAU * (1 - n)); X.stroke(); text(X, String(5 - Math.max(0, i)), 0, 6, 108, { fill: n > .6 ? '#ff5a50' : '#fff' }); X.restore();
+}
+export function draw(t) {
+  const b = t / B, m = lastMove(b), fl = flashes(t, 7), on = b >= T.drop, V = shake({ x: 4, y: 4, z: 130 * (1 + (on ? .03 * beatPulse(b) : .03 * ss(T.from, T.drop, b))), r: on ? Math.sin(t * 3) * .012 : 0, cy: BY }, t, PLY, 1); wipe(BG); dot(X, W / 2, H * BY, 900, AC, .1 + .25 * fl);
+  world(V); grid(L, D, { edge: '#000', coords: true }); if (m) { fillSq(m.from, AC, .4); fillSq(m.to, AC, .75, .3); } if (m?.rays) fillSq(squareOf(KING, b), '#ff2a20', .95, .3); if (b >= LAST.b) E.net.forEach((s, i) => fillSq(s, '#ff2a20', .6 * ss(.2 + i * .15, .5 + i * .15, b - LAST.b), .15));
+  if (!on) fillSq(squareOf(KING, b), '#ff2a20', .28 + .22 * Math.sin(t * 5) * ss(T.from, T.drop, b));
+  if (m?.rays) m.rays.forEach((r) => arrow(r, (b - m.b) * B / .25, { color: '#ffab1f', light: .35 }));
+  drawPieces(X, b, { motion, size: 1, each: (id, o) => { if (id === KING) { if (b >= LAST.b) { const q = outC((b - LAST.b - .5) / .7); o.rot = 1.5 * q; } else if (on && m?.rays) o.x += Math.sin(t * 75) * .02; } } });
+  const K = pose(KING, b, motion); if (b < LAST.b + .5) { X.save(); X.translate(K.x, K.y - K.lift); face(X, keyOf(KING, b), on ? 'scared' : 'smug', { t }); X.restore(); }
+  if (m && mine(m)) { const e = (b - m.b) * B; for (const c of [X, G]) ringAt(c, ...m.p1, .5 + outQ(e / .6) * 2, .09 * (1 - clamp(e / .6)), '#ffffff', 1 - clamp(e / .6)); sparks(G, ...m.p1, e, m.ply, { u: 1.3, n: 40, color: AC }); sparks(X, ...m.p1, e, m.ply, { u: 1.2, n: 24 }); badge(X, m.cls, m.p1[0] + .42, m.p1[1] - .42, .24 * back(e / .22)); }
+  stage(b, t); const side = E.attacker === 'w' ? 'WHITE' : 'BLACK', q = outQ(b / .8); text(X, on ? 'THE ANSWER' : `${side} TO MOVE`, W / 2, 92 - (1 - q) * 80, 76, { fill: '#fff', max: 900 }); text(X, on ? (b >= LAST.b ? 'CHECKMATE' : m?.san) : `MATE IN ${E.length}`, W / 2, 176, 80, { fill: on ? grad(X, 136, 216, '#ffffff', AC) : AC, max: 900 });
+  if (!on) { const w = 860; X.fillStyle = 'rgba(0,0,0,.72)'; round(X, W / 2 - w / 2, 1332, w - 180, 74, 37); X.fill(); text(X, TX.main, W / 2 - 90, 1371, 40, { font: 'Figtree', weight: '800', fill: '#ffe45c', max: w - 240 }); } clock(b); handle(1865);
+  return { ...POST, bloom: on ? .6 : .2, grade: .7, zoom: fl * .1, flash: fl * .07, ca: fl * .008 };
+}

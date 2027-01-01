@@ -60,6 +60,23 @@ export function makeSprites() {
   for (const [i, k] of [[36, 0], [50, 1], [64, 2]]) { x.fillStyle = ['#ff3d6e', '#37e6ff', '#ff3d6e'][k]; x.strokeStyle = '#4a2500'; x.lineWidth = 1.6; x.beginPath(); x.ellipse(i, 52, 3.4, 4.4, 0, 0, 7); x.fill(); x.stroke(); }
   return out;
 }
+/** A plain two-tone set. Each side: fill, `to` (bottom of a gradient), outline colour and width, inner line colour, optional outer halo. */
+export function flatSprites(skins) {
+  const out = {};
+  for (const col of ['w', 'b']) for (const t in SHAPES) {
+    const [c, x] = newSprite(), k = skins[col], paths = SHAPES[t].map(P), inner = k.inner || k.line, lw = k.width || 4.4;
+    x.lineJoin = x.lineCap = 'round';
+    if (k.halo) { x.strokeStyle = k.halo; x.lineWidth = lw * 2 + 5; for (const p of paths) x.stroke(p); }
+    x.strokeStyle = k.line; x.lineWidth = lw * 2; for (const p of paths) x.stroke(p);
+    const g = x.createLinearGradient(0, 0, 0, 92); g.addColorStop(0, k.fill); g.addColorStop(1, k.to || k.fill);
+    for (const p of paths) { x.fillStyle = g; x.fill(p); x.strokeStyle = inner; x.lineWidth = lw * .5; x.save(); x.clip(p); x.lineWidth = lw * (k.inner && !k.to ? .7 : 1); x.stroke(p); x.restore(); }
+    x.strokeStyle = x.fillStyle = inner; x.lineWidth = lw * .7;
+    if (t === 'b') x.stroke(P('M54 25 L46 39'));
+    if (t === 'n') { x.beginPath(); x.ellipse(40, 32, 3.2, 4, .3, 0, 7); x.fill(); x.stroke(P('M52 21 C64 27 69 40 68 56')); }
+    out[col + t] = c;
+  }
+  return out;
+}
 export const newHeroCanvas = () => new OffscreenCanvas(UNIT * RES, UNIT * RES);
 export const ORIGIN = { x: PAD, y: OY };
 export { P as path };
