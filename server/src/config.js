@@ -83,11 +83,15 @@ const config = {
     secretKey: env.STRIPE_SECRET_KEY || '',
     webhookSecret: env.STRIPE_WEBHOOK_SECRET || '',
   },
-  // Media engine: channel logins are encrypted with `secret`; the Google client posts to YouTube.
+  // Media engine: channel logins are encrypted with `secret`; the rest are the apps that post for the owner.
   engine: {
     secret: env.ENGINE_SECRET || '',
     googleClientId: env.GOOGLE_CLIENT_ID || '',
     googleClientSecret: env.GOOGLE_CLIENT_SECRET || '',
+    instagramAppId: env.INSTAGRAM_APP_ID || '',
+    instagramAppSecret: env.INSTAGRAM_APP_SECRET || '',
+    tiktokClientKey: env.TIKTOK_CLIENT_KEY || '',
+    tiktokClientSecret: env.TIKTOK_CLIENT_SECRET || '',
   },
   webDist: env.WEB_DIST || path.join(serverDir, '..', 'web', 'dist'),
   outputMaxBytes: int('OUTPUT_MAX_BYTES', 4 * 1024 ** 3),

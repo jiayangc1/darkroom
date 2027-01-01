@@ -59,6 +59,7 @@ export async function prepareSong(song, signal) {
     if (err instanceof Unusable) return { usable: false, reason: err.message, title: track?.title, artist: track?.artist };
     throw err;
   }
+  const background = song.kind === 'background';
   const names = { title: shortTitle(track.title), artist: track.artist };
   const audio = path.join(config.songsDir, `${song.id}.download`);
   try {
@@ -69,6 +70,11 @@ export async function prepareSong(song, signal) {
     await run('ffmpeg', ['-v', 'error', '-y', '-i', audio, '-vn', '-ar', '48000', '-ac', '2', f.wav], { signal, timeoutMs: 2 * 60_000 });
   } finally {
     await rm(audio, { force: true });
+  }
+  if (background) {
+    const info = { usable: true, reason: null, ...names, duration: track.duration };
+    await writeFile(f.info, JSON.stringify(info));
+    return { ...info, wav: f.wav };
   }
   const tmp = `${f.info}.analysis`;
   await run(config.python, [path.join(SCRIPTS, 'analyze_song.py'), f.wav, '-o', tmp], { signal, timeoutMs: 3 * 60_000 });

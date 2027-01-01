@@ -10,7 +10,7 @@ import { HttpError } from './auth.js';
 import publicRoutes from './routes/public.js';
 import workerRoutes from './routes/worker.js';
 import makerRoutes from './routes/maker.js';
-import { youtubeCallback } from './routes/oauth.js';
+import { oauthCallback } from './routes/oauth.js';
 import { startEngine } from './engine/scheduler.js';
 import mcpRouter from './mcp.js';
 import dashboardRoutes, { publicConfig } from './routes/dashboard.js';
@@ -126,7 +126,7 @@ export function createApp() {
   app.use('/mcp', mcpRouter);
   app.use('/worker', workerRoutes);
   app.use('/maker', makerRoutes);
-  app.get('/oauth/youtube/callback', youtubeCallback);
+  app.get('/oauth/:platform/callback', oauthCallback);
   app.get(['/SKILL.md', '/skill.md'], skillRoute);
   app.get('/api/public-config', publicConfig);
   app.use('/api', dashboardRoutes);

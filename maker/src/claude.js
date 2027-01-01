@@ -1,4 +1,4 @@
-// The three places the maker asks Claude: words for a video, a look at the finished video, and song ideas.
+// Asks Claude: words for an edit, a look at a finished video, song ideas. The opening lessons use ask() for their scripts.
 // Runs Claude Code on the owner's subscription (CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`).
 import { readFile } from 'node:fs/promises';
 import { z } from 'zod';
@@ -10,17 +10,17 @@ const SYSTEM = 'You are one step in an automated video pipeline. Answer only wit
 const ENV = { ANTHROPIC_API_KEY: undefined, ANTHROPIC_AUTH_TOKEN: undefined, DISABLE_AUTOUPDATER: '1' };
 
 /** One question, one structured answer: no tools, no settings or memory from the machine, nothing saved. */
-async function ask(schema, content, signal) {
+export async function ask(schema, content, signal, { effort = 'medium', minutes = 5 } = {}) {
   const message = { type: 'user', message: { role: 'user', content } };
   const jsonSchema = z.toJSONSchema(schema);
   delete jsonSchema.$schema;
   let stdout;
   try {
     ({ stdout } = await run(config.claude, [
-      '-p', '--safe-mode', '--strict-mcp-config', '--no-chrome', '--tools', '', '--no-session-persistence', '--model', config.model, '--effort', 'medium',
+      '-p', '--safe-mode', '--strict-mcp-config', '--no-chrome', '--tools', '', '--no-session-persistence', '--model', config.model, '--effort', effort,
       '--system-prompt', SYSTEM, '--json-schema', JSON.stringify(jsonSchema),
       '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
-    ], { signal, timeoutMs: 5 * 60_000, env: ENV, cwd: config.dataDir, input: `${JSON.stringify(message)}\n` }));
+    ], { signal, timeoutMs: minutes * 60_000, env: ENV, cwd: config.dataDir, input: `${JSON.stringify(message)}\n` }));
   } catch (err) {
     stdout = err.stdout; // a failed run still explains itself in its result line
     if (!stdout) throw err;
@@ -63,21 +63,35 @@ const Look = z.object({
   problems: z.array(z.string()).describe('What is broken and in which frame, in plain words. Empty when ok.'),
 });
 
-export async function lookAt(sheet, count, signal) {
-  return ask(Look, [
-    { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: (await readFile(sheet)).toString('base64') } },
-    { type: 'text', text: `These are ${count} frames, in order left to right then top to bottom, from a finished vertical chess video that is about to be posted automatically. Decide whether anything is visibly broken.
+const LOOKS = {
+  chess: `a finished vertical chess video that is about to be posted automatically. Decide whether anything is visibly broken.
 
 The style is deliberate: tilted and zoomed boards, pieces frozen in mid-air or spinning, motion blur, shards, flashes, glow, rings, colour changes, dim backgrounds, parts of the board outside the frame, cartoon faces on kings, and close-ups of a single piece.
 
-Broken means: a blank or nearly black frame, missing pieces or board, garbled or cut-off title text, text covering the piece that is moving, or the checkmate frame not showing the king. Report only what you can actually see. If it is merely not to your taste, it is ok.` },
+Broken means: a blank or nearly black frame, missing pieces or board, garbled or cut-off title text, text covering the piece that is moving, or the checkmate frame not showing the king.`,
+  opening: `a finished, narrated chess opening lesson that is about to be posted automatically. Decide whether anything is visibly broken.
+
+The style is deliberate: a wooden board on the left, a blue background, captions and move names on the right, arrows and coloured squares, chapter title cards that cover the whole frame (possibly caught half way through a tile animation), sad cartoon pieces, and a last frame with empty boxes for YouTube's own end screen.
+
+Broken means: a blank frame, a missing board or pieces, text that is cut off or runs over other text or the board, or an unreadable caption.`,
+};
+
+export async function lookAt(type, sheet, count, signal) {
+  return ask(Look, [
+    { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: (await readFile(sheet)).toString('base64') } },
+    { type: 'text', text: `These are ${count} frames, in order left to right then top to bottom, from ${LOOKS[type]} Report only what you can actually see. If it is merely not to your taste, it is ok.` },
   ], signal);
 }
 
 const Ideas = z.object({ songs: z.array(z.object({ artist: z.string(), title: z.string() })) });
 
-export async function suggestSongs(known, want, signal) {
-  const r = await ask(Ideas, `Suggest ${want} well-known phonk, Brazilian funk or montagem tracks for short chess videos. Each needs a hard drop with a quieter moment before it, and should be one that people who watch these edits recognise. Name real released tracks only, in their original version.
+const WANTED = {
+  phonk: 'well-known phonk, Brazilian funk or montagem tracks for short chess videos. Each needs a hard drop with a quieter moment before it, and should be one that people who watch these edits recognise.',
+  background: 'calm instrumental tracks to play quietly under a spoken chess lesson: lo-fi or jazzy beats, about 75 to 95 BPM, no vocals at all, at least two minutes long.',
+};
+
+export async function suggestSongs(kind, known, want, signal) {
+  const r = await ask(Ideas, `Suggest ${want} ${WANTED[kind]} Name real released tracks only, in their original version.
 
 Already on the list, including ones that did not work, so leave these out:
 ${known.map((k) => (k.title ? `${k.artist || ''} - ${k.title}` : k.query)).join('\n') || '(none)'}`, signal);

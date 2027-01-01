@@ -8,6 +8,9 @@ DATA=/var/lib/darkroom-maker/data
 
 apt-get update -qq
 apt-get install -y -qq curl ca-certificates ffmpeg tar xz-utils python3-venv >/dev/null
+# What headless Chrome needs to draw a thumbnail.
+apt-get install -y -qq libnss3 libdbus-1-3 libatk1.0-0 libasound2t64 libxrandr2 libxkbcommon0 libxfixes3 libxcomposite1 libxdamage1 \
+  libgbm1 libcups2 libcairo2 libpango-1.0-0 libatk-bridge2.0-0 >/dev/null
 if ! node -e 'process.exit(process.versions.node.split(".")[0] >= 22 ? 0 : 1)' 2>/dev/null; then
   curl -fsSL https://deb.nodesource.com/setup_22.x | bash - >/dev/null
   apt-get install -y -qq nodejs >/dev/null
@@ -30,13 +33,14 @@ fi
 
 cd "$REPO"
 npm ci -w maker --include-workspace-root=false --no-audit --no-fund --silent
-npm run build:chess -w maker
+npm run build:bundle -w maker
+(cd maker && node -e "import('@remotion/renderer').then((r) => r.ensureBrowser())") # downloads headless Chrome once
 
 if [ ! -f maker/.env ]; then
   cp maker/.env.example maker/.env
   printf 'DATA_DIR=%s\nCHESS_CACHE=%s\n' "$DATA" "$CACHE" >> maker/.env
   chmod 600 maker/.env
-  echo "Fill in SERVER_URL, MAKER_TOKEN, GMS_MUSIC_KEY and CLAUDE_CODE_OAUTH_TOKEN in $REPO/maker/.env, copy the sound effects to $DATA/sfx, then run this again."
+  echo "Fill in SERVER_URL, MAKER_TOKEN, GMS_MUSIC_KEY, ELEVENLABS_API_KEY and CLAUDE_CODE_OAUTH_TOKEN in $REPO/maker/.env, copy the sound effects to $DATA/sfx, then run this again."
   exit 0
 fi
 ls "$DATA"/sfx/*.mp3 >/dev/null 2>&1 || { echo "No sound effects in $DATA/sfx. Copy them from the chess-edit skill's engine/sfx folder first."; exit 1; }

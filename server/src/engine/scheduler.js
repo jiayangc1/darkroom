@@ -7,6 +7,7 @@ import { startPosts, workPosts } from './posting.js';
 import { notify } from './notify.js';
 
 const LOW_SONGS = 10;
+const LOW_BACKGROUND = 4;
 
 /** Start today's run once the start time has passed. Switching a show on late in the day waits for tomorrow. */
 async function startDueRuns(c) {
@@ -37,14 +38,16 @@ async function followRenders(c) {
   }
 }
 
+/** Keep both kinds of music stocked for shows that are on. Edits use a song once, so they need more. */
 async function stockSongs(c) {
   const { rows } = await c.query(
-    `SELECT 1 FROM shows s WHERE s.enabled AND (s.settings->>'topUp')::boolean
-        AND (SELECT count(*) FROM songs WHERE status <> 'rejected' AND last_used_at IS NULL) < $1
-        AND NOT EXISTS (SELECT 1 FROM maker_tasks WHERE kind = 'topup' AND (status IN ('queued', 'running') OR created_at > now() - interval '6 hours'))`,
-    [LOW_SONGS],
+    `SELECT k.kind FROM (VALUES ('phonk', 'chess', $1::int), ('background', 'opening', $2::int)) AS k(kind, type, low)
+       JOIN shows s ON s.type = k.type AND s.enabled AND (s.settings->>'topUp')::boolean
+      WHERE (SELECT count(*) FROM songs WHERE status <> 'rejected' AND kind = k.kind AND (k.kind = 'background' OR last_used_at IS NULL)) < k.low
+        AND NOT EXISTS (SELECT 1 FROM maker_tasks WHERE kind = 'topup' AND song_kind = k.kind AND (status IN ('queued', 'running') OR created_at > now() - interval '6 hours'))`,
+    [LOW_SONGS, LOW_BACKGROUND],
   );
-  if (rows[0]) await addTask(c, { kind: 'topup' });
+  for (const r of rows) await addTask(c, { kind: 'topup', songKind: r.kind });
 }
 
 /** A run that has sat unfinished for two hours means a machine is off. Say so once. */

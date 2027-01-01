@@ -4,7 +4,7 @@ import reactHooks from 'eslint-plugin-react-hooks';
 import reactRefresh from 'eslint-plugin-react-refresh';
 
 export default [
-  { ignores: ['**/node_modules/**', '.superpowers/**', 'web/dist/**', 'maker/chess/bundle/**', 'maker/chess/engine/**'] },
+  { ignores: ['**/node_modules/**', '.superpowers/**', 'web/dist/**', 'maker/chess/bundle/**', 'maker/chess/engine/**', 'maker/opening/{engine,scripts,references}/**'] },
   js.configs.recommended,
   {
     files: ['**/*.js'],
@@ -28,7 +28,7 @@ export default [
     },
   },
   {
-    files: ['maker/chess/remotion/**/*.jsx'],
+    files: ['maker/chess/remotion/**/*.{js,jsx}'],
     languageOptions: {
       ecmaVersion: 2024, sourceType: 'module', globals: { ...globals.browser }, parserOptions: { ecmaFeatures: { jsx: true } },
     },

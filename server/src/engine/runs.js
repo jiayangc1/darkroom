@@ -20,24 +20,36 @@ export async function engineAccount() {
   });
 }
 
-/** The one chess show, created switched off and in rehearsal. */
-export async function ensureShow(timezone = 'UTC') {
-  const { rows } = await pool.query('SELECT * FROM shows ORDER BY created_at LIMIT 1');
-  if (rows[0]) return rows[0];
-  return tx(async (c) => {
-    await c.query('SELECT pg_advisory_xact_lock(4247)');
-    const again = await c.query('SELECT * FROM shows ORDER BY created_at LIMIT 1');
-    if (again.rows[0]) return again.rows[0];
-    const made = await c.query(
-      `INSERT INTO shows (id, name, timezone, settings) VALUES ($1, 'Chess edits', $2, $3) RETURNING *`,
-      [randomUUID(), timezone, { themes: [], handle: '', hashtags: ['#chess', '#phonk', '#shorts'], topUp: true, notifyUrl: '' }],
+/** What each kind of show starts with. */
+const SHOWS = {
+  chess: {
+    name: 'Chess edits', days: [0, 1, 2, 3, 4, 5, 6],
+    settings: { platforms: ['youtube', 'instagram', 'tiktok'], themes: [], handle: '', hashtags: ['#chess', '#phonk', '#shorts'], topUp: true, notifyUrl: '' },
+  },
+  opening: {
+    name: 'Opening lessons', days: [6],
+    settings: { platforms: ['youtube'], queue: [], voice: '', hashtags: ['#chess', '#chessopenings'], topUp: true, notifyUrl: '' },
+  },
+};
+
+/** Every show, oldest first. Missing ones are created switched off and in rehearsal. */
+export async function ensureShows(timezone = null) {
+  const list = async () => (await pool.query('SELECT * FROM shows ORDER BY created_at')).rows;
+  let rows = await list();
+  const missing = Object.keys(SHOWS).filter((t) => !rows.some((s) => s.type === t));
+  for (const type of missing) {
+    const s = SHOWS[type];
+    await pool.query(
+      `INSERT INTO shows (id, type, name, timezone, days, settings) VALUES ($1, $2, $3, $4, $5, $6) ON CONFLICT (type) DO NOTHING`,
+      [randomUUID(), type, s.name, timezone || rows[0]?.timezone || 'UTC', s.days, { ...s.settings, notifyUrl: rows[0]?.settings.notifyUrl || '' }],
     );
-    return made.rows[0];
-  });
+  }
+  if (missing.length) rows = await list();
+  return rows;
 }
 
-export async function addTask(c, { kind, runId = null, take = null, songId = null }) {
-  await c.query('INSERT INTO maker_tasks (id, kind, run_id, take, song_id) VALUES ($1, $2, $3, $4, $5)', [randomUUID(), kind, runId, take, songId]);
+export async function addTask(c, { kind, runId = null, take = null, songId = null, songKind = null }) {
+  await c.query('INSERT INTO maker_tasks (id, kind, run_id, take, song_id, song_kind) VALUES ($1, $2, $3, $4, $5, $6)', [randomUUID(), kind, runId, take, songId, songKind]);
 }
 
 /**
@@ -64,13 +76,19 @@ const lockRun = async (c, id) => {
   return rows[0];
 };
 
+/** Part of it may already be out, for example on Instagram while YouTube still has to go. That can't be undone here. */
+async function refuseIfOut(c, run) {
+  const { rows } = await c.query(`SELECT platform FROM posts WHERE run_id = $1 AND take = $2 AND state IN ('published', 'inbox')`, [run.id, run.take]);
+  if (rows[0]) throw new HttpError(409, 'already_posted', `This video is already out on ${rows.map((r) => r.platform).join(' and ')}`);
+}
+
 /** Abandon the current take: its tasks, its render, and anything it already put on a channel. */
 async function dropTake(c, run) {
   await c.query(`UPDATE maker_tasks SET status = 'dropped', finished_at = now() WHERE run_id = $1 AND status IN ('queued', 'running')`, [run.id]);
   await c.query(
     `UPDATE posts SET state = CASE WHEN upload_session IS NULL AND external_id IS NULL THEN 'removed' ELSE 'removing' END,
             next_at = now(), attempts = 0
-      WHERE run_id = $1 AND state NOT IN ('removed', 'removing')`,
+      WHERE run_id = $1 AND state NOT IN ('removed', 'removing', 'published', 'inbox')`,
     [run.id],
   );
 }
@@ -84,6 +102,7 @@ export async function remakeRun(id) {
   const run = await tx(async (c) => {
     const r = await lockRun(c, id);
     if (r.state === 'posted') throw new HttpError(409, 'already_posted', 'This video is already public');
+    await refuseIfOut(c, r);
     await dropTake(c, r);
     await c.query(
       `UPDATE runs SET take = take + 1, state = 'making', steps = '{}', content = '{}', song_id = NULL, job_id = NULL, poster_url = NULL,
@@ -100,6 +119,7 @@ export async function skipRun(id) {
   const run = await tx(async (c) => {
     const r = await lockRun(c, id);
     if (['posted', 'skipped'].includes(r.state)) throw new HttpError(409, 'already_done', `This video is already ${r.state}`);
+    await refuseIfOut(c, r);
     await dropTake(c, r);
     await c.query(`UPDATE runs SET state = 'skipped', hold_reason = NULL, updated_at = now() WHERE id = $1`, [id]);
     return r;

@@ -6,9 +6,9 @@ import { assertPublicUrl } from '../url-guard.js';
 import { UUID_RE } from '../jobs/service.js';
 import { workerStatus } from '../status.js';
 import { addSong, REUSE_DAYS } from '../engine/tasks.js';
-import { addTask, approveRun, createRun, ensureShow, remakeRun, retryRun, skipRun } from '../engine/runs.js';
-import { getChannel } from '../engine/posting.js';
-import * as yt from '../engine/youtube.js';
+import { addTask, approveRun, createRun, ensureShows, remakeRun, retryRun, skipRun } from '../engine/runs.js';
+import { getChannels, PLATFORMS, repost } from '../engine/posting.js';
+import { NAMES } from '../engine/posts.js';
 import { startConnect } from './oauth.js';
 
 const THEMES = ['uranium', 'ultraviolet', 'magma', 'ice', 'rose', 'toxicgold'];
@@ -29,33 +29,42 @@ const id = (req) => {
 };
 
 const RUN_SQL = `
-  SELECT r.*, to_char(r.local_date, 'YYYY-MM-DD') AS day, j.status AS job_status, j.progress AS job_progress, j.output_url, j.video,
-         p.state AS post_state, p.external_id, p.published_at, p.blocked, p.error AS post_error
-    FROM runs r LEFT JOIN jobs j ON j.id = r.job_id
-    LEFT JOIN posts p ON p.run_id = r.id AND p.take = r.take AND p.platform = 'youtube'`;
+  SELECT r.*, to_char(r.local_date, 'YYYY-MM-DD') AS day, s.type, s.name AS show_name, s.timezone,
+         j.status AS job_status, j.progress AS job_progress, j.output_url, j.video,
+         coalesce((SELECT jsonb_agg(jsonb_build_object('platform', p.platform, 'state', p.state, 'url', p.url, 'publishAt', p.publish_at,
+                    'publishedAt', p.published_at, 'blocked', p.blocked, 'error', p.error) ORDER BY p.platform DESC)
+                   FROM posts p WHERE p.run_id = r.id AND p.take = r.take), '[]') AS posts
+    FROM runs r JOIN shows s ON s.id = r.show_id LEFT JOIN jobs j ON j.id = r.job_id`;
 
 const runPublic = (r) => ({
-  id: r.id, kind: r.kind, day: r.day, state: r.state, take: r.take, steps: r.steps, content: r.content,
-  postAt: r.post_at, holdReason: r.hold_reason, error: r.error, posterUrl: r.poster_url, createdAt: r.created_at,
+  id: r.id, show: { id: r.show_id, type: r.type, name: r.show_name }, timezone: r.timezone, kind: r.kind, day: r.day, state: r.state, take: r.take,
+  steps: r.steps, content: r.content, postAt: r.post_at, holdReason: r.hold_reason, error: r.error, posterUrl: r.poster_url, createdAt: r.created_at,
   videoUrl: r.job_status === 'done' ? r.output_url : null, video: r.video,
   render: r.job_status ? { status: r.job_status, progress: r.job_status === 'done' ? 1 : Number(r.job_progress) || 0 } : null,
-  post: r.post_state
-    ? { state: r.post_state, url: r.external_id ? `https://youtube.com/shorts/${r.external_id}` : null, publishedAt: r.published_at, blocked: r.blocked, error: r.post_error }
-    : null,
+  posts: r.posts,
 });
 const showPublic = (s) => ({
-  id: s.id, name: s.name, enabled: s.enabled, rehearsal: s.rehearsal, approval: s.approval, timezone: s.timezone,
-  startTime: s.start_time, postTime: s.post_time, days: s.days, settings: s.settings, themes: THEMES,
+  id: s.id, type: s.type, name: s.name, enabled: s.enabled, rehearsal: s.rehearsal, approval: s.approval, timezone: s.timezone,
+  startTime: s.start_time, postTime: s.post_time, days: s.days, settings: s.settings, themes: s.type === 'chess' ? THEMES : [],
 });
-const channelPublic = (c) => (c ? { platform: c.platform, title: c.title, externalId: c.external_id, status: c.status, error: c.error, connectedAt: c.connected_at } : null);
+const channelPublic = (c) => (c ? { title: c.title, status: c.status, error: c.error, connectedAt: c.connected_at } : null);
+const channelsPublic = async () => {
+  const have = await getChannels();
+  return Object.fromEntries(Object.keys(PLATFORMS).map((p) => [p, channelPublic(have[p])]));
+};
 
 async function getRun(runId) {
   const { rows } = await pool.query(`${RUN_SQL} WHERE r.id = $1`, [runId]);
   if (!rows[0]) throw new HttpError(404, 'not_found', 'Video not found');
   return rows[0];
 }
+async function getShow(showId) {
+  const show = (await ensureShows()).find((s) => s.id === showId);
+  if (!show) throw new HttpError(404, 'not_found', 'Show not found');
+  return show;
+}
 
-/** The next seven days: which have a slot, when, and the run that fills it. */
+/** The next seven days of one show: which have a slot, when, and the run that fills it. */
 async function week(show) {
   const { rows } = await pool.query(
     `SELECT to_char(d, 'YYYY-MM-DD') AS day, extract(dow FROM d)::int = ANY($2) AS on,
@@ -64,26 +73,33 @@ async function week(show) {
        LEFT JOIN runs r ON r.show_id = $5 AND r.kind = 'daily' AND r.local_date = d::date ORDER BY d`,
     [show.timezone, show.days, show.start_time, show.post_time, show.id],
   );
-  return rows.map((r) => ({ day: r.day, on: r.on, postAt: r.post_at, run: r.id ? { id: r.id, state: r.state, title: r.title } : null }));
+  return rows.map((r) => ({
+    day: r.day, show: show.name, timezone: show.timezone, slot: show.enabled && r.on, postAt: r.post_at, run: r.id ? { id: r.id, state: r.state, title: r.title } : null,
+  }));
 }
 
 router.get('/', h(async (req, res) => {
   const tz = String(req.query.tz || '');
-  const show = await ensureShow(validZone(tz) ? tz : 'UTC');
-  // In front: whatever is being worked on or waiting, else today's video, else the latest.
+  const shows = await ensureShows(validZone(tz) ? tz : 'UTC');
+  // In front: whatever is waiting or being worked on, then today's videos, then the latest.
   const front = await pool.query(
-    `${RUN_SQL} WHERE r.show_id = $1 ORDER BY r.state IN ('held', 'making', 'rendering', 'checking', 'ready', 'posting') DESC,
-       (r.local_date = (now() AT TIME ZONE $2)::date AND r.state <> 'skipped') DESC, r.created_at DESC LIMIT 1`,
-    [show.id, show.timezone],
+    `${RUN_SQL} ORDER BY r.state = 'held' DESC, r.state IN ('making', 'rendering', 'checking', 'ready', 'posting') DESC,
+       (r.local_date = (now() AT TIME ZONE s.timezone)::date AND r.state <> 'skipped') DESC, r.created_at DESC LIMIT 4`,
   );
-  const recent = await pool.query(`${RUN_SQL} WHERE r.show_id = $1 AND r.state IN ('posted', 'rehearsed', 'scheduled') ORDER BY r.created_at DESC LIMIT 6`, [show.id]);
+  const busy = (r) => ['held', 'making', 'rendering', 'checking', 'ready', 'posting'].includes(r.state);
+  const recent = await pool.query(`${RUN_SQL} WHERE r.state IN ('posted', 'rehearsed', 'scheduled') ORDER BY r.created_at DESC LIMIT 7`);
   const maker = await pool.query(`SELECT max(last_seen_at) AS seen, coalesce(bool_or(last_seen_at > now() - interval '3 minutes'), false) AS online FROM makers WHERE revoked_at IS NULL`);
   const songs = await pool.query(
-    `SELECT count(*) FILTER (WHERE status = 'ready' AND last_used_at IS NULL)::int AS unused, count(*) FILTER (WHERE status = 'ready')::int AS ready FROM songs`,
+    `SELECT count(*) FILTER (WHERE status = 'ready' AND kind = 'phonk' AND last_used_at IS NULL)::int AS unused,
+            count(*) FILTER (WHERE status = 'ready' AND kind = 'phonk')::int AS phonk, count(*) FILTER (WHERE status = 'ready' AND kind = 'background')::int AS background FROM songs`,
   );
+  const weeks = await Promise.all(shows.map(week));
+  const current = front.rows[0];
   res.json({
-    show: showPublic(show), channel: channelPublic(await getChannel()), current: front.rows[0] ? runPublic(front.rows[0]) : null,
-    week: await week(show), recent: recent.rows.map(runPublic), maker: maker.rows[0], renderer: await workerStatus(), songs: songs.rows[0],
+    shows: shows.map(showPublic), channels: await channelsPublic(), current: current ? runPublic(current) : null,
+    also: front.rows.slice(1).filter(busy).map(runPublic),
+    week: weeks[0].map((d, i) => ({ day: d.day, slots: weeks.map((w) => w[i]).filter((x) => x.slot || x.run) })),
+    recent: recent.rows.filter((r) => r.id !== current?.id).slice(0, 6).map(runPublic), maker: maker.rows[0], renderer: await workerStatus(), songs: songs.rows[0],
   });
 }));
 
@@ -96,15 +112,15 @@ router.get('/runs', h(async (req, res) => {
 
 router.get('/runs/:id', h(async (req, res) => res.json(runPublic(await getRun(id(req))))));
 
-router.post('/runs', h(async (_req, res) => {
-  const show = await ensureShow();
-  const busy = await pool.query(`SELECT 1 FROM runs WHERE kind = 'manual' AND state IN ('making', 'rendering', 'checking')`);
-  if (busy.rows[0]) throw new HttpError(409, 'busy', 'A video is already being made on request');
+router.post('/shows/:id/make', h(async (req, res) => {
+  const show = await getShow(id(req));
+  const busy = await pool.query(`SELECT 1 FROM runs WHERE show_id = $1 AND kind = 'manual' AND state IN ('making', 'rendering', 'checking')`, [show.id]);
+  if (busy.rows[0]) throw new HttpError(409, 'busy', 'One is already being made on request');
   const run = await tx((c) => createRun(c, show, { kind: 'manual' }));
   res.status(201).json(runPublic(await getRun(run.id)));
 }));
 
-const ACTIONS = { skip: skipRun, remake: remakeRun, approve: approveRun, retry: retryRun };
+const ACTIONS = { skip: skipRun, remake: remakeRun, approve: approveRun, retry: retryRun, repost };
 router.post('/runs/:id/:action', h(async (req, res) => {
   const act = Object.hasOwn(ACTIONS, req.params.action) ? ACTIONS[req.params.action] : null;
   if (!act) throw new HttpError(404, 'not_found', 'Not found');
@@ -112,7 +128,7 @@ router.post('/runs/:id/:action', h(async (req, res) => {
   res.json(runPublic(await getRun(id(req))));
 }));
 
-/** The YouTube title and description. Words inside the video need a remake. */
+/** Title and description. YouTube is updated even after posting; Instagram and TikTok only use them before. */
 router.patch('/runs/:id/words', h(async (req, res) => {
   const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
   const description = typeof req.body?.description === 'string' ? req.body.description.trim() : '';
@@ -120,12 +136,16 @@ router.patch('/runs/:id/words', h(async (req, res) => {
   if (Buffer.byteLength(description) > 4900) throw bad('The description is too long');
   const run = await getRun(id(req));
   if (!run.content.title) throw new HttpError(409, 'too_early', 'The words are not written yet');
-  if (run.post_state === 'uploading') throw new HttpError(409, 'uploading', 'It is uploading right now. Try again in a minute.');
-  if (run.external_id && !['removing', 'removed'].includes(run.post_state)) {
-    const ch = await getChannel();
+  const { rows } = await pool.query(
+    `SELECT * FROM posts WHERE run_id = $1 AND take = $2 AND platform = 'youtube' AND state NOT IN ('removing', 'removed')`, [run.id, run.take],
+  );
+  const post = rows[0];
+  if (post?.state === 'uploading') throw new HttpError(409, 'uploading', 'It is uploading right now. Try again in a minute.');
+  if (post?.external_id) {
+    const ch = (await getChannels()).youtube;
     if (ch?.status !== 'connected') throw new HttpError(409, 'not_connected', 'Reconnect YouTube first');
     try {
-      await yt.setWords(await yt.accessToken(ch), { run_id: run.id, take: run.take, external_id: run.external_id }, { title, description });
+      await PLATFORMS.youtube.setWords(await PLATFORMS.youtube.token(ch), post, { title, description });
     } catch (err) {
       throw new HttpError(502, 'youtube_error', err.message);
     }
@@ -144,13 +164,13 @@ function validZone(tz) {
     return false;
   }
 }
-router.get('/show', h(async (_req, res) => res.json(showPublic(await ensureShow()))));
+router.get('/shows', h(async (_req, res) => res.json({ shows: (await ensureShows()).map(showPublic), channels: await channelsPublic() })));
 
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
-router.patch('/show', h(async (req, res) => {
+router.patch('/shows/:id', h(async (req, res) => {
   const b = req.body || {};
-  const cur = await ensureShow();
+  const cur = await getShow(id(req));
   const s = { ...cur, settings: { ...cur.settings } };
   for (const k of ['enabled', 'rehearsal', 'approval']) if (b[k] !== undefined) s[k] = b[k] === true;
   if (b.timezone !== undefined) {
@@ -169,6 +189,20 @@ router.patch('/show', h(async (req, res) => {
   const set = b.settings || {};
   if (set.themes !== undefined) s.settings.themes = (Array.isArray(set.themes) ? set.themes : []).filter((t) => THEMES.includes(t));
   if (set.topUp !== undefined) s.settings.topUp = set.topUp === true;
+  if (set.platforms !== undefined) {
+    const allowed = cur.type === 'opening' ? ['youtube'] : Object.keys(PLATFORMS);
+    s.settings.platforms = allowed.filter((p) => Array.isArray(set.platforms) && set.platforms.includes(p));
+    if (!s.settings.platforms.length) throw bad('Pick at least one place to post');
+  }
+  if (set.queue !== undefined) {
+    const q = (Array.isArray(set.queue) ? set.queue : []).map((x) => String(x).trim()).filter(Boolean);
+    if (q.length > 50 || q.some((x) => x.length > 100)) throw bad('Up to 50 openings, 100 characters each');
+    s.settings.queue = [...new Set(q)];
+  }
+  if (set.voice !== undefined) {
+    if (!/^([A-Za-z0-9]{15,40})?$/.test(set.voice)) throw bad('That is not an ElevenLabs voice ID');
+    s.settings.voice = set.voice;
+  }
   if (set.handle !== undefined) {
     if (!/^(@[\w.-]{1,30})?$/.test(set.handle)) throw bad('The handle looks like @name');
     s.settings.handle = set.handle;
@@ -202,10 +236,11 @@ router.get('/songs', h(async (_req, res) => {
   const { rows } = await pool.query(`SELECT * FROM songs ORDER BY status = 'rejected', last_used_at NULLS FIRST, created_at DESC LIMIT 500`);
   res.json({
     reuseDays: REUSE_DAYS,
-    songs: rows.map((s) => ({ id: s.id, query: s.query, title: s.title, artist: s.artist, status: s.status, reason: s.reason, info: s.info, source: s.source, lastUsedAt: s.last_used_at })),
+    songs: rows.map((s) => ({ id: s.id, query: s.query, title: s.title, artist: s.artist, kind: s.kind, status: s.status, reason: s.reason, info: s.info, source: s.source, lastUsedAt: s.last_used_at })),
   });
 }));
 router.post('/songs', h(async (req, res) => {
+  const kind = req.body?.kind === 'background' ? 'background' : 'phonk';
   const lines = String(req.body?.songs || '').split('\n').map((l) => l.trim()).filter(Boolean);
   if (!lines.length) throw bad('Type at least one song');
   if (lines.length > 50 || lines.some((l) => l.length > 200)) throw bad('Up to 50 songs at a time, 200 characters each');
@@ -214,7 +249,7 @@ router.post('/songs', h(async (req, res) => {
   }
   let added = 0;
   await tx(async (c) => {
-    for (const l of lines) if (await addSong(c, l, 'owner')) added++;
+    for (const l of lines) if (await addSong(c, l, 'owner', kind)) added++;
   });
   res.status(201).json({ added, skipped: lines.length - added });
 }));
@@ -232,15 +267,24 @@ router.delete('/songs/:id', h(async (req, res) => {
 }));
 
 // ---- channels ----
-router.get('/channels', h(async (_req, res) => res.json({ configured: yt.configured(), youtube: channelPublic(await getChannel()) })));
-router.post('/channels/youtube/connect', h(async (_req, res) => {
-  if (!yt.configured()) throw new HttpError(503, 'not_configured', 'The Google client is not set up on the server yet');
-  res.json({ url: await startConnect() });
+const platform = (req) => {
+  if (!Object.hasOwn(PLATFORMS, req.params.platform)) throw new HttpError(404, 'not_found', 'Not found');
+  return req.params.platform;
+};
+router.get('/channels', h(async (_req, res) => {
+  const channels = await channelsPublic();
+  res.json({ channels: Object.entries(PLATFORMS).map(([p, a]) => ({ platform: p, name: NAMES[p], configured: a.configured(), channel: channels[p] })) });
 }));
-router.delete('/channels/youtube', h(async (_req, res) => {
-  const ch = await getChannel();
+router.post('/channels/:platform/connect', h(async (req, res) => {
+  const p = platform(req);
+  if (!PLATFORMS[p].configured()) throw new HttpError(503, 'not_configured', `The ${NAMES[p]} app is not set up on the server yet`);
+  res.json({ url: await startConnect(p) });
+}));
+router.delete('/channels/:platform', h(async (req, res) => {
+  const p = platform(req);
+  const ch = (await getChannels())[p];
   if (ch) {
-    await yt.revoke(ch);
+    await PLATFORMS[p].revoke(ch);
     await pool.query('DELETE FROM channels WHERE id = $1', [ch.id]);
   }
   res.json({ ok: true });

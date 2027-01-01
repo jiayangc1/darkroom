@@ -1,0 +1,5 @@
+// node analyse.mjs "e4 e5 Nc3" "e4 e5 Nc3 Nf6 f4" ... [--pv 3] [--sec 3] : best moves and eval (White's view) after each line. Research tool; no JOB needed.
+import { Chess, play, material, analyse } from './common.mjs';
+const a = process.argv.slice(2), opt = (k, d) => { const i = a.indexOf(k); return i < 0 ? d : +a.splice(i, 2)[1]; }, pv = opt('--pv', 3), sec = opt('--sec', 3);
+const gs = a.map((l) => play(l)), r = await analyse(gs.map((g) => ({ fen: g.fen(), ms: sec * 1000, pv })));
+gs.forEach((g, i) => { console.log(`\n## ${a[i]}   (material ${material(g) > 0 ? '+' : ''}${material(g)}, ${g.turn() === 'w' ? 'White' : 'Black'} to move)`); if (g.isGameOver()) return console.log('  game over', g.isCheckmate() ? 'checkmate' : 'draw'); for (const v of r[i]) { const h = new Chess(g.fen()), s = v.line.slice(0, 12).map((u) => h.move({ from: u.slice(0, 2), to: u.slice(2, 4), promotion: u[4] }).san); console.log(`  ${v.mate !== null ? '#' + v.mate : (v.cp / 100).toFixed(2).padStart(6)} d${v.depth}  ${s.join(' ')}`); } });

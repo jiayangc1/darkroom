@@ -10,6 +10,7 @@ const config = {
   token: env.MAKER_TOKEN || '',
   model: env.CLAUDE_MODEL || 'claude-opus-5-6',
   claude: env.CLAUDE_BIN || 'claude',
+  elevenLabsKey: env.ELEVENLABS_API_KEY || '',
   dataDir,
   cacheDir,
   python: env.PYTHON || path.join(cacheDir, 'venv/bin/python'),

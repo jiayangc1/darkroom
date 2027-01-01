@@ -5,21 +5,26 @@ import config from './config.js';
 import * as api from './api.js';
 import { prepareSong } from './songs.js';
 import { suggestSongs } from './claude.js';
-import { check, make, Stop } from './shows/chess.js';
+import * as chess from './shows/chess.js';
+import * as opening from './shows/opening.js';
+import { check } from './shows/check.js';
+import { Stop } from './shows/common.js';
 
 const HEARTBEAT_MS = 20_000;
 const KEEP_WORK_DAYS = 4;
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 const log = (...a) => console.log(new Date().toISOString(), ...a);
 
+const SHOWS = { chess, opening };
+
 const HANDLERS = {
-  make,
+  make: (task, ctx) => SHOWS[task.type].make(task, ctx),
   check,
   song: async (task, { signal }) => {
     const { usable, reason, title, artist, bpm, drops, duration } = await prepareSong(task.song, signal);
     return { usable, reason, title, artist, bpm, drops, duration };
   },
-  topup: async (task, { signal }) => ({ songs: await suggestSongs(task.known, task.want, signal) }),
+  topup: async (task, { signal }) => ({ songs: await suggestSongs(task.songKind, task.known, task.want, signal) }),
 };
 
 async function work(task) {

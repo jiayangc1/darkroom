@@ -4,10 +4,12 @@
   "type": "module",
   "scripts": {
     "start": "node --env-file=.env bin/darkroom-maker.js",
-    "build:chess": "node chess/build-bundle.js"
+    "build:bundle": "node chess/build-bundle.js"
   },
   "dependencies": {
     "@remotion/bundler": "4.0.542",
+    "@remotion/renderer": "^4.0.542",
+    "chess.js": "^1.4.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "remotion": "4.0.542",
