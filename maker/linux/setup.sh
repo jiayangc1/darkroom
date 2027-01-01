@@ -13,6 +13,8 @@ if ! node -e 'process.exit(process.versions.node.split(".")[0] >= 22 ? 0 : 1)' 2
   apt-get install -y -qq nodejs >/dev/null
 fi
 
+npm install -g --silent --no-audit --no-fund @anthropic-ai/claude-code@latest
+
 id maker >/dev/null 2>&1 || useradd --system --home /var/lib/darkroom-maker --shell /usr/sbin/nologin maker
 mkdir -p "$CACHE" "$DATA/sfx"
 
@@ -35,7 +37,7 @@ if [ ! -f maker/.env ]; then
   cp maker/.env.example maker/.env
   printf 'DATA_DIR=%s\nCHESS_CACHE=%s\n' "$DATA" "$CACHE" >> maker/.env
   chmod 600 maker/.env
-  echo "Fill in SERVER_URL, MAKER_TOKEN and ANTHROPIC_API_KEY in $REPO/maker/.env, copy the sound effects to $DATA/sfx, then run this again."
+  echo "Fill in SERVER_URL, MAKER_TOKEN and CLAUDE_CODE_OAUTH_TOKEN in $REPO/maker/.env, copy the sound effects to $DATA/sfx, then run this again."
   exit 0
 fi
 ls "$DATA"/sfx/*.mp3 >/dev/null 2>&1 || { echo "No sound effects in $DATA/sfx. Copy them from the chess-edit skill's engine/sfx folder first."; exit 1; }

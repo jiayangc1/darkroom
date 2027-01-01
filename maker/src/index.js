@@ -19,7 +19,7 @@ const HANDLERS = {
     const { usable, reason, title, artist, bpm, drops, duration } = await prepareSong(task.song, signal);
     return { usable, reason, title, artist, bpm, drops, duration };
   },
-  topup: async (task) => ({ songs: await suggestSongs(task.known, task.want) }),
+  topup: async (task, { signal }) => ({ songs: await suggestSongs(task.known, task.want, signal) }),
 };
 
 async function work(task) {

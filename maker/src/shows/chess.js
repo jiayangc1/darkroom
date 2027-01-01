@@ -71,7 +71,7 @@ export async function make(task, { signal, step }) {
 
   const words = await once('words', async () => {
     try {
-      return { ...(await writeWords({ line, song, history: task.history })), by: 'claude' };
+      return { ...(await writeWords({ line, song, history: task.history }, signal)), by: 'claude' };
     } catch (err) {
       signal.throwIfAborted();
       console.error(`[words] using the template: ${err.message}`);
@@ -170,7 +170,7 @@ export async function check(task, { signal, step }) {
   await run('ffmpeg', ['-v', 'error', '-y', '-ss', '0.8', '-i', mp4, '-frames:v', '1', '-vf', 'scale=720:-2', '-q:v', '4', poster], { signal });
 
   try {
-    const look = await lookAt(sheet, times.length);
+    const look = await lookAt(sheet, times.length, signal);
     if (!look.ok) problems.push(...(look.problems.length ? look.problems : ['Claude thought it looked broken but did not say why']));
   } catch (err) {
     signal.throwIfAborted();

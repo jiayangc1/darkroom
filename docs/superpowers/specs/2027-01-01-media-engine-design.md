@@ -64,9 +64,9 @@ nothing at home is exposed to the internet.
 1. **Song.** Take an unused ready song from the song list.
 2. **Mate.** Find unused positions, then prove one with Stockfish. Only a VERIFIED line continues. If one
    fails, try the next, up to five.
-3. **Words.** Claude, through the API, writes the on-screen title, the YouTube title and the description from
+3. **Words.** Claude (Claude Code on the owner's subscription, changed from the API at their request) writes the on-screen title, the YouTube title and the description from
    the verified line. Output is structured and length-checked. Earlier titles are passed in so it does not
-   repeat them. If the API fails, a template is used so the day is not lost.
+   repeat them. If Claude can't be reached, a template is used so the day is not lost.
 4. **Plan.** The existing `plan.py` and `audio.py` produce the edit and the sound mix.
 5. **Render.** Put those files in a prebuilt Remotion bundle and submit it. The composition draws each frame
    by calling the chess engine's existing `renderFrame`, so the look carries over. 1080x1920 at 60 fps.

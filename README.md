@@ -46,6 +46,10 @@ npm run admin -w server -- maker:register pve <sha256>   # on the server
 maker/linux/setup.sh                                      # on the container; run again after filling in maker/.env
 ```
 
+Claude runs through Claude Code on your own subscription, not the API: run `claude setup-token` on your computer and put the
+result in `maker/.env` as `CLAUDE_CODE_OAUTH_TOKEN`. It lasts one year. Without it, titles come from a template and every
+video is held for you to watch.
+
 The sound effects are licensed and not in this repo: copy them to `/var/lib/darkroom-maker/data/sfx`. Re-run
 `setup.sh` after pulling changes, or when song downloads start failing (it updates yt-dlp).
 

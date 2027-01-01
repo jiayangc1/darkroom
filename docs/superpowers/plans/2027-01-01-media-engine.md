@@ -7,7 +7,7 @@
 **Architecture:** The server owns the schedule, state and posting. A new `maker/` workspace on Proxmox polls it for
 tasks (make, check, song, topup) the same way the render worker does. Renders use the existing job queue.
 
-**Tech Stack:** Existing stack, plus Remotion and `@anthropic-ai/sdk` in `maker/` only. Python tools from the chess skill.
+**Tech Stack:** Existing stack, plus Remotion and the Claude Code CLI in `maker/` only. Python tools from the chess skill.
 
 **Spec:** `docs/superpowers/specs/2027-01-01-media-engine-design.md`
 
@@ -100,6 +100,6 @@ Modify `server/src/{config,sweeper,index,admin}.js`.
 
 ### Task 6: Go live (with the owner)
 
-- [ ] README, env examples. Owner supplies the Google OAuth client and Claude API key.
+- [ ] README, env examples. Owner supplies the Google OAuth client and a `claude setup-token` login.
 - [ ] Deploy the server, update the Mac worker, create the Proxmox container, import the three past edits.
 - [ ] One rehearsal run end to end. Owner watches it, then turns rehearsal off.

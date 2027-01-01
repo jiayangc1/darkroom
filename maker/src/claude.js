@@ -1,25 +1,33 @@
 // The three places the maker asks Claude: words for a video, a look at the finished video, and song ideas.
+// Runs Claude Code on the owner's subscription (CLAUDE_CODE_OAUTH_TOKEN from `claude setup-token`).
 import { readFile } from 'node:fs/promises';
-import Anthropic from '@anthropic-ai/sdk';
-import { betaZodOutputFormat } from '@anthropic-ai/sdk/helpers/beta/zod';
 import { z } from 'zod';
 import config from './config.js';
+import { run } from './exec.js';
 
-let client = null;
+const SYSTEM = 'You are one step in an automated video pipeline. Answer only with the requested structured output.';
+// An API key would win over the subscription and be billed, so Claude Code never sees one.
+const ENV = { ANTHROPIC_API_KEY: undefined, ANTHROPIC_AUTH_TOKEN: undefined, DISABLE_AUTOUPDATER: '1' };
 
-async function ask(schema, content, effort) {
-  client ??= new Anthropic();
-  const res = await client.beta.messages.parse({
-    model: config.model,
-    max_tokens: 16_000,
-    // If a safety check declines the request, the API retries it on another model by itself.
-    betas: ['server-side-fallback-2026-07-01'],
-    fallbacks: 'default',
-    output_config: { effort, format: betaZodOutputFormat(schema) },
-    messages: [{ role: 'user', content }],
-  });
-  if (res.stop_reason !== 'end_turn' || !res.parsed_output) throw new Error(`Claude gave no usable answer (${res.stop_reason})`);
-  return schema.parse(res.parsed_output);
+/** One question, one structured answer: no tools, no settings or memory from the machine, nothing saved. */
+async function ask(schema, content, signal) {
+  const message = { type: 'user', message: { role: 'user', content } };
+  const jsonSchema = z.toJSONSchema(schema);
+  delete jsonSchema.$schema;
+  let stdout;
+  try {
+    ({ stdout } = await run(config.claude, [
+      '-p', '--safe-mode', '--strict-mcp-config', '--no-chrome', '--tools', '', '--no-session-persistence', '--model', config.model, '--effort', 'medium',
+      '--system-prompt', SYSTEM, '--json-schema', JSON.stringify(jsonSchema),
+      '--input-format', 'stream-json', '--output-format', 'stream-json', '--verbose',
+    ], { signal, timeoutMs: 5 * 60_000, env: ENV, cwd: config.dataDir, input: `${JSON.stringify(message)}\n` }));
+  } catch (err) {
+    stdout = err.stdout; // a failed run still explains itself in its result line
+    if (!stdout) throw err;
+  }
+  const res = stdout.split('\n').filter((l) => l.startsWith('{')).map((l) => JSON.parse(l)).findLast((m) => m.type === 'result');
+  if (!res || res.is_error || !res.structured_output) throw new Error(`Claude gave no usable answer: ${String(res?.result || res?.subtype || 'no result').slice(0, 300)}`);
+  return schema.parse(res.structured_output);
 }
 
 const Words = z.object({
@@ -30,7 +38,7 @@ const Words = z.object({
 });
 
 /** @param {{ line: object, song: object, history: object[] }} ctx */
-export async function writeWords({ line, song, history }) {
+export async function writeWords({ line, song, history }, signal) {
   const facts = {
     moves: line.moves.map((m) => m.san).join(' '), sideThatWins: line.attacker === 'w' ? 'White' : 'Black', mateIn: line.length,
     ...line.stats, matingPiece: line.moves.at(-1).piece, from: line.title || line.credit || 'an online game', song: `${song.artist} - ${song.title}`,
@@ -43,7 +51,7 @@ ${JSON.stringify(facts, null, 1)}
 The on-screen title is two short lines that read as one phrase and tell this line's story, like "KIDNAP / THE KING" for a king dragged across the board or "SLEEPER / AGENT" when a piece that never moved gives mate. The YouTube title should make a chess player want to see how it ends, without giving the last move away.
 
 Earlier on-screen titles, so this one is different:
-${history.slice(-60).map((h) => h.title).filter(Boolean).join('\n') || '(none yet)'}`, 'medium');
+${history.slice(-60).map((h) => h.title).filter(Boolean).join('\n') || '(none yet)'}`, signal);
   const top = w.top.trim().toUpperCase();
   const main = w.main.trim().toUpperCase();
   if (!top || !main || top.length > 18 || main.length > 16 || !w.title.trim() || w.title.length > 100) throw new Error('Claude wrote words that do not fit');
@@ -55,7 +63,7 @@ const Look = z.object({
   problems: z.array(z.string()).describe('What is broken and in which frame, in plain words. Empty when ok.'),
 });
 
-export async function lookAt(sheet, count) {
+export async function lookAt(sheet, count, signal) {
   return ask(Look, [
     { type: 'image', source: { type: 'base64', media_type: 'image/jpeg', data: (await readFile(sheet)).toString('base64') } },
     { type: 'text', text: `These are ${count} frames, in order left to right then top to bottom, from a finished vertical chess video that is about to be posted automatically. Decide whether anything is visibly broken.
@@ -63,15 +71,15 @@ export async function lookAt(sheet, count) {
 The style is deliberate: tilted and zoomed boards, pieces frozen in mid-air or spinning, motion blur, shards, flashes, glow, rings, colour changes, dim backgrounds, parts of the board outside the frame, cartoon faces on kings, and close-ups of a single piece.
 
 Broken means: a blank or nearly black frame, missing pieces or board, garbled or cut-off title text, text covering the piece that is moving, or the checkmate frame not showing the king. Report only what you can actually see. If it is merely not to your taste, it is ok.` },
-  ], 'medium');
+  ], signal);
 }
 
 const Ideas = z.object({ songs: z.array(z.object({ artist: z.string(), title: z.string() })) });
 
-export async function suggestSongs(known, want) {
+export async function suggestSongs(known, want, signal) {
   const r = await ask(Ideas, `Suggest ${want} well-known phonk, Brazilian funk or montagem tracks for short chess videos. Each needs a hard drop with a quieter moment before it, and should be one that people who watch these edits recognise. Name real released tracks only, in their original version.
 
 Already on the list, including ones that did not work, so leave these out:
-${known.map((k) => (k.title ? `${k.artist || ''} - ${k.title}` : k.query)).join('\n') || '(none)'}`, 'medium');
+${known.map((k) => (k.title ? `${k.artist || ''} - ${k.title}` : k.query)).join('\n') || '(none)'}`, signal);
   return r.songs.map((s) => `${s.artist.trim()} - ${s.title.trim()}`);
 }

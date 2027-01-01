@@ -7,7 +7,6 @@
     "build:chess": "node chess/build-bundle.js"
   },
   "dependencies": {
-    "@anthropic-ai/sdk": "^1.25.0",
     "@remotion/bundler": "4.0.542",
     "react": "^19.3.1",
     "react-dom": "^19.3.1",

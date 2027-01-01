@@ -9,6 +9,8 @@ const config = {
   serverUrl: (env.SERVER_URL || 'http://localhost:3000').replace(/\/$/, ''),
   token: env.MAKER_TOKEN || '',
   model: env.CLAUDE_MODEL || 'claude-opus-5-6',
+  claude: env.CLAUDE_BIN || 'claude',
+  dataDir,
   cacheDir,
   python: env.PYTHON || path.join(cacheDir, 'venv/bin/python'),
   ytDlp: env.YT_DLP || path.join(cacheDir, 'venv/bin/yt-dlp'),
