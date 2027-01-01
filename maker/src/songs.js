@@ -1,4 +1,5 @@
 // Songs come from the 55GMS music API: found and downloaded once, analysed once, both kept on disk.
+// Background music can also be the owner's own file: "file:Artist - Title [Source].mp3" in the maker's music folder.
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -44,8 +45,18 @@ async function findTrack(query, signal) {
 /** Titles go on screen, so drop "(feat. …)" and similar when they are long. */
 const shortTitle = (t) => (t.length > 24 ? t.replace(/\s*[([][^)\]]*[)\]]/g, '') || t : t);
 
+/** One of the owner's own tracks. Its name carries the artist, the title and where it is licensed from. */
+function ownTrack(query) {
+  const name = path.basename(query.slice('file:'.length));
+  const wav = path.join(config.musicDir, name); // ffmpeg reads any format, whatever the variable is called
+  const m = /^(.+?) - (.+?)(?: \[(.+)\])?\.\w+$/.exec(name);
+  if (!m || !existsSync(wav)) return { usable: false, reason: 'This file is not in the maker\'s music folder' };
+  return { usable: true, reason: null, artist: m[1], title: m[2], source: m[3] || null, wav };
+}
+
 /** Download and analyse a song unless that is already done. Returns { usable, reason, title, artist, bpm, drops, duration, wav, analysis }. */
 export async function prepareSong(song, signal) {
+  if (song.query.startsWith('file:')) return ownTrack(song.query);
   const f = files(song.id);
   if (existsSync(f.wav) && existsSync(f.info)) return { ...JSON.parse(await readFile(f.info, 'utf8')), wav: f.wav };
   await mkdir(config.songsDir, { recursive: true });

@@ -46,7 +46,7 @@ export default function Songs() {
   return (
     <div>
       <h1 className="h-display text-5xl">Songs</h1>
-      <p className="mt-3 text-dim">Everything comes from 55GMS music.</p>
+      <p className="mt-3 text-dim">{kind === 'phonk' ? 'These come from 55GMS music.' : 'Your own licensed tracks, or anything you add from 55GMS music.'}</p>
       <div className="mt-6 flex gap-2">
         {Object.entries(KINDS).map(([k, v]) => <button key={k} type="button" aria-pressed={k === kind} onClick={() => setKind(k)} className={`btn ${k === kind ? 'border-safelight text-safelight' : 'text-dim'}`}>{v.label}</button>)}
       </div>

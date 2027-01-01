@@ -146,11 +146,11 @@ ${await reference('script-format.md')}`);
         console.error(`[opening] ${s.query}: ${err.message}`);
         return { usable: false };
       });
-      if (p.usable) tracks.push({ id: s.id, title: p.title, artist: p.artist, wav: p.wav });
+      if (p.usable) tracks.push({ id: s.id, title: p.title, artist: p.artist, source: p.source || null, wav: p.wav });
     }
     if (!tracks.length) throw new Stop('There is no background music to use. Add some under Songs.');
     for (const f of await readdir(path.join(dir, 'audio'))) if (f.startsWith('music')) await rm(path.join(dir, 'audio', f));
-    for (const [i, t] of tracks.entries()) await cp(t.wav, path.join(dir, `audio/music${i + 1}.wav`));
+    for (const [i, t] of tracks.entries()) await cp(t.wav, path.join(dir, `audio/music${i + 1}${path.extname(t.wav)}`));
     return tracks;
   }, (t) => t.map((x) => x.title).join(', '));
 
@@ -180,7 +180,7 @@ async function writeScript(dir, topic, script, { voice = '', hashtags = [], musi
   const v = script.video;
   const video = {
     ...v, slug: topic.slug, side: topic.side, main: topic.main, recap: v.recap.map(({ pos, ...r }) => (pos === null ? r : { ...r, pos })),
-    ...(voice ? { voice } : {}), credits: music.length ? `Music: ${music.map((m) => `"${m.title}" by ${m.artist}`).join(' and ')}` : '',
+    ...(voice ? { voice } : {}), credits: music.length ? `Music: ${music.map((m) => `"${m.title}" by ${m.artist}${m.source ? ` (${m.source})` : ''}`).join(' and ')}` : '',
     youtube: { ...v.youtube, tags: hashtags.join(' ') },
   };
   await writeFile(path.join(dir, 'script.mjs'), `export const video = ${JSON.stringify(video)};\nexport const chapters = ${JSON.stringify(script.chapters)};\n`);

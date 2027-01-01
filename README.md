@@ -68,7 +68,10 @@ video is held for you to watch. Lessons can't be made without it. They also need
 The sound effects are licensed and not in this repo: copy them to `/var/lib/darkroom-maker/data/sfx`. Re-run
 `setup.sh` after pulling changes.
 
-Songs come from the 55GMS music API and nowhere else: make a key with `scripts/create-music-api-key.js` in the 55GMS
+Lesson background music can also be your own files, named `Artist - Title [Source].mp3` in
+`/var/lib/darkroom-maker/data/music` and listed in `songs` as `file:<name>` with kind `background`.
+
+All other songs come from the 55GMS music API: make a key with `scripts/create-music-api-key.js` in the 55GMS
 repo and set it as `GMS_MUSIC_KEY` in `maker/.env`.
 
 ## Pricing and plans

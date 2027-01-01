@@ -31,7 +31,7 @@ async function songChoices(kind) {
   const { rows } = await pool.query(
     `SELECT id, query, title, artist, kind FROM songs
       WHERE status = 'ready' AND kind = $2 AND (kind = 'background' OR last_used_at IS NULL OR last_used_at < now() - $1 * interval '1 day')
-      ORDER BY last_used_at NULLS FIRST, random() LIMIT 3`,
+      ORDER BY last_used_at NULLS FIRST, CASE WHEN kind = 'background' THEN created_at END, random() LIMIT 3`,
     [REUSE_DAYS, kind],
   );
   return rows;

@@ -17,6 +17,7 @@ const config = {
   musicUrl: (env.GMS_MUSIC_URL || 'https://55gms.com').replace(/\/$/, ''), // 55GMS music API, the only source of songs
   musicKey: env.GMS_MUSIC_KEY || '',
   sfxDir: env.CHESS_SFX || path.join(dataDir, 'sfx'), // private sound effects, never in the repo
+  musicDir: path.join(dataDir, 'music'), // the owner's own licensed tracks, never in the repo
   songsDir: path.join(dataDir, 'songs'),
   workDir: path.join(dataDir, 'work'),
 };
