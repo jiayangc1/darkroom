@@ -25,17 +25,31 @@ agent ──POST /v1/jobs (bundle.tar.gz)──▶ server (Express + Postgres, C
 
 ## Media engine
 
-Makes a video every day, renders it through the normal job queue and schedules it on YouTube. Only accounts in
+Makes videos on a schedule, renders them through the normal job queue and posts them. Two shows: daily vertical chess edits,
+and narrated opening lessons (about 5 minutes, weekly by default). Only accounts in
 `ADMIN_CLERK_USER_IDS` see it; for them it is the dashboard's home page. Design:
 `docs/superpowers/specs/2027-01-01-media-engine-design.md`.
 
 ```
-server: schedule, state, posting ◀──polls── maker (Linux container): song → mate → words → edit → bundle
-        └── render queue ──▶ Mac worker ──▶ mp4 ──▶ maker checks it ──▶ YouTube (private, with a publish time)
+server: schedule, state, posting ◀──polls── maker (Linux container)
+                                              edit:   song → mate → words → plan → bundle
+                                              lesson: opening → research → script → voice → music → timing → bundle
+        └── render queue ──▶ Mac worker ──▶ mp4 ──▶ maker checks it ──▶ channels
 ```
 
-Server setup: set `ENGINE_SECRET`, `GOOGLE_CLIENT_ID` and `GOOGLE_CLIENT_SECRET` (see `server/.env.example`), then
-connect the channel under Channels. A new show starts switched off and in rehearsal: nothing goes public until both
+| channel | how it posts |
+|---|---|
+| YouTube | uploads early as private with a publish time; edits and lessons |
+| Instagram | publishes a Reel at the slot; edits only; Creator or Business account |
+| TikTok | sends a draft to your TikTok app, which you post; edits only; at most 5 unposted drafts a day |
+
+```
+maker/chess     edits: engine, Python tools, and the Remotion bundle both shows share
+maker/opening   lessons: engine, script format, checker, voice and mix
+```
+
+Server setup: set `ENGINE_SECRET` and the app keys for each platform (see `server/.env.example`), then connect them under
+Channels. TikTok uses a sandbox app with your own account as its target user, so it needs no app review. A new show starts switched off and in rehearsal: nothing goes public until both
 are changed under Show.
 
 Maker setup, on a Debian or Ubuntu container with 2 cores, 2 GB RAM and 20 GB disk:
@@ -48,7 +62,8 @@ maker/linux/setup.sh                                      # on the container; ru
 
 Claude runs through Claude Code on your own subscription, not the API: run `claude setup-token` on your computer and put the
 result in `maker/.env` as `CLAUDE_CODE_OAUTH_TOKEN`. It lasts one year. Without it, titles come from a template and every
-video is held for you to watch.
+video is held for you to watch. Lessons can't be made without it. They also need `ELEVENLABS_API_KEY` for the voice, roughly
+1,000 credits each.
 
 The sound effects are licensed and not in this repo: copy them to `/var/lib/darkroom-maker/data/sfx`. Re-run
 `setup.sh` after pulling changes.

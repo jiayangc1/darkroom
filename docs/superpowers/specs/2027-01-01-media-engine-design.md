@@ -175,3 +175,13 @@ id, scheduled time, state), `makers`.
 ## Left to the builder
 
 Table columns, endpoint shapes, polling intervals, prompt wording, component structure and exact layout.
+
+## Added after launch (2027-01-01, at the owner's request)
+
+- **Songs** come only from the 55GMS music API, with its own key. yt-dlp is gone.
+- **Instagram** posts Reels at the slot. **TikTok** delivers drafts through a sandbox app. Both take edits only. A platform
+  that fails does not hold back the others; it can be posted again from the video's page.
+- **Opening lessons** are a second show, from the owner's chess-opening-video skill: Claude picks an opening (or takes the
+  next one the owner listed), asks Stockfish about up to 60 positions, writes the script, and fixes it until the skill's
+  checker passes. A separate fact-check compares every claim with the engine's numbers. ElevenLabs voices it, and two
+  background tracks from 55GMS play under it. YouTube only. Saturdays by default, starting off and in rehearsal.
