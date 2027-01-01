@@ -3,9 +3,9 @@ import PlainPage from '../components/PlainPage.jsx';
 
 const LINK = 'text-safelight hover:underline';
 const PARTS = [
-  ['What it is used for', 'Darkroom can connect to a YouTube channel, an Instagram account and a TikTok account to deliver the videos it makes. On YouTube it uploads and schedules videos, updates their titles and descriptions, sets thumbnails, and deletes ones that were skipped or remade. On Instagram it publishes Reels. On TikTok it delivers videos as drafts that you post yourself. Only the owner of this Darkroom server can connect an account.'],
+  ['What it is used for', 'Darkroom can connect to a YouTube channel, an Instagram account and a TikTok account to deliver the videos it makes. On YouTube it uploads and schedules videos, updates their titles and descriptions, sets thumbnails, and deletes ones that were skipped or remade. On Instagram it publishes Reels. On TikTok it publishes videos through Zernio, a posting service, or delivers them as drafts that you post yourself. Only the owner of this Darkroom server can connect an account.'],
   ['What is stored', 'The account name and ID, an encrypted login token from each platform, and for each video Darkroom delivers: its ID or link, when it is due, and whether it is public, blocked or failed. Darkroom never sees your passwords, and does not read your followers, comments or messages.'],
-  ['Who it is shared with', 'Nobody. Data from YouTube, Instagram and TikTok is not sold, not used for advertising, and not sent to other services. Each video goes only to the accounts it is meant for.'],
+  ['Who it is shared with', 'Data from YouTube and Instagram is shared with nobody. If TikTok is connected through Zernio (zernio.com), Zernio holds that TikTok login and receives each video and caption it posts there. Nothing is sold or used for advertising. Each video goes only to the accounts it is meant for.'],
   ['Removing it', 'Disconnecting an account in Darkroom deletes its login token. Records of past posts stay until they are deleted from the server. You can also remove Darkroom at any time in the settings of your Google, Instagram or TikTok account.'],
 ];
 

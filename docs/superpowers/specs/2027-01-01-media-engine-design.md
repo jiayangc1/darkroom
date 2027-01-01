@@ -179,7 +179,9 @@ Table columns, endpoint shapes, polling intervals, prompt wording, component str
 ## Added after launch (2027-01-01, at the owner's request)
 
 - **Songs** come only from the 55GMS music API, with its own key. yt-dlp is gone.
-- **Instagram** posts Reels at the slot. **TikTok** delivers drafts through a sandbox app. Both take edits only. A platform
+- **Instagram** posts Reels at the slot. **TikTok** goes public at the slot through Zernio, chosen over
+  Upload-Post, Blotato, Post for Me, Postproxy, PostPeer, Ayrshare and Buffer because two accounts are free with no post
+  limit. Without a Zernio key it delivers drafts through a sandbox app. Both take edits only. A platform
   that fails does not hold back the others; it can be posted again from the video's page.
 - **Opening lessons** are a second show, from the owner's chess-opening-video skill: Claude picks an opening (or takes the
   next one the owner listed), asks Stockfish about up to 60 positions, writes the script, and fixes it until the skill's

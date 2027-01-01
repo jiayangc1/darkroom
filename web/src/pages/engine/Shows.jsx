@@ -103,7 +103,7 @@ function Form({ show, channels, onSaved }) {
                 <input type="checkbox" className="mt-1 h-4 w-4 accent-safelight" checked={f.platforms.includes(p)} onChange={() => flip('platforms', p)} />
                 <span>
                   {name} <span className="text-sm text-dim">{channels[p] ? channels[p].title : 'not connected'}</span>
-                  {p === 'tiktok' && <span className="block text-sm text-dim">Arrives in your TikTok app as a draft for you to post. TikTok does not let apps like this post publicly.</span>}
+                  {channels[p]?.drafts && <span className="block text-sm text-dim">Arrives in your TikTok app as a draft for you to post.</span>}
                 </span>
               </label>
             ))}

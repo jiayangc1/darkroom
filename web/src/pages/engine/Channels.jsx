@@ -7,12 +7,13 @@ import { PLATFORM, useEngine } from '../../engine.js';
 const HOW = {
   youtube: 'Edits and lessons upload as private and go public at their posting time.',
   instagram: 'Edits post as Reels at their posting time. Needs a Creator or Business account.',
-  tiktok: 'Edits arrive in your TikTok app as drafts for you to post. TikTok does not let apps like this post publicly.',
+  tiktok: 'Edits go public at their posting time, through Zernio, a posting service TikTok has approved.',
 };
+const DRAFTS = 'Edits arrive in your TikTok app as drafts for you to post.';
 const KEYS = {
   youtube: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
   instagram: ['META_APP_ID', 'META_APP_SECRET', 'META_CONFIG_ID'],
-  tiktok: ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET'],
+  tiktok: ['ZERNIO_API_KEY'],
 };
 
 export default function Channels() {
@@ -49,7 +50,8 @@ export default function Channels() {
       {joined && !problem && <p role="status" className="mt-6 text-fixer">Connected {joined.name} to {joined.channel.title}.</p>}
 
       <ul className="mt-8 divide-y divide-seam border-y border-seam">
-        {data?.channels.map(({ platform: p, name, configured, channel }) => {
+        {data?.channels.map(({ platform: p, name, configured, drafts, channel }) => {
+          const upgrade = Boolean(channel?.drafts && !drafts);
           const again = channel?.status === 'reconnect';
           return (
             <li key={p} className="py-6">
@@ -59,17 +61,17 @@ export default function Channels() {
                   <p className={`mt-0.5 text-sm ${again ? 'text-stopbath' : channel ? 'text-fixer' : 'text-dim'}`}>
                     {!channel ? 'Not connected' : again ? `${channel.title} needs you to sign in again` : `${channel.title}, connected ${dateTime(channel.connectedAt)}`}
                   </p>
-                  <p className="mt-2 text-sm text-dim">{HOW[p]}</p>
+                  <p className="mt-2 text-sm text-dim">{(channel ? channel.drafts : drafts) ? DRAFTS : HOW[p]}{upgrade && ' Connect it again and they go public by themselves.'}</p>
                 </div>
                 <div className="flex gap-2">
-                  {(!channel || again) && <button className="btn btn-primary" disabled={busy || !configured} onClick={() => connect(p)}>{again ? 'Reconnect' : `Connect ${name}`}</button>}
+                  {(!channel || again || upgrade) && <button className="btn btn-primary" disabled={busy || !configured} onClick={() => connect(p)}>{again ? 'Reconnect' : upgrade ? 'Post automatically' : `Connect ${name}`}</button>}
                   {channel && <button className="btn btn-danger" onClick={() => disconnect(p)}>Disconnect</button>}
                 </div>
               </div>
               {!configured && (
                 <p className="mt-3 text-sm text-dim">
-                  The server needs {KEYS[p].map((k, i) => <span key={k}>{i > 0 && ', '}<code className="code text-paper">{k}</code></span>)} from an app with this redirect address:{' '}
-                  <code className="code break-all text-paper">{`${window.location.origin}/oauth/${p}/callback`}</code>
+                  The server needs {KEYS[p].map((k, i) => <span key={k}>{i > 0 && ', '}<code className="code text-paper">{k}</code></span>)}
+                  {p === 'tiktok' ? ' from your Zernio account.' : <> from an app with this redirect address: <code className="code break-all text-paper">{`${window.location.origin}/oauth/${p}/callback`}</code></>}
                 </p>
               )}
             </li>
