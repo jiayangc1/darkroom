@@ -149,6 +149,10 @@ async function completeMake(task, r) {
   if (!content.title || !content.position) throw new HttpError(400, 'bad_request', 'title and position are required');
   const thumb = await storeImage(r.thumbnail, `posters/${task.run_id}-${task.take}-thumb.jpg`);
   if (thumb) content.thumbPath = thumb;
+  const cover = await storeImage(r.cover, `posters/${task.run_id}-${task.take}-cover.jpg`);
+  if (cover) content.coverUrl = bunny.cdnUrl(cover);
+  const captions = { instagram: str(r.captions?.instagram, 2200), tiktok: str(r.captions?.tiktok, 2200) };
+  if (captions.instagram && captions.tiktok) content.captions = captions;
   const songIds = (Array.isArray(r.songIds) ? r.songIds : []).filter((s) => UUID_RE.test(s)).slice(0, 5);
   const job = await submitFromUpload(await engineAccount(), {
     uploadId: task.upload_id, composition: type.composition, inputProps: {}, webhookUrl: null,

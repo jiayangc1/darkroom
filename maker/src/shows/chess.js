@@ -5,7 +5,7 @@ import config from '../config.js';
 import { run } from '../exec.js';
 import { prepareSong } from '../songs.js';
 import { writeWords } from '../claude.js';
-import { dirOf, readJson, sendBundle, steps, Stop } from './common.js';
+import { dirOf, drawStill, readJson, sendBundle, steps, Stop } from './common.js';
 
 const CHESS = path.join(import.meta.dirname, '../../chess');
 const MATES_TO_TRY = 5;
@@ -72,18 +72,33 @@ export async function make(task, { signal, step }) {
     return { theme: (await readJson(path.join(dir, 'edit.json'))).theme };
   }, (p) => p.theme);
 
+  const cover = await drawCover(dir, line, words, signal);
   await sendBundle(task, dir, ['edit.json', 'eq.json', 'mix.wav'], signal);
 
   const moves = line.moves.map((m) => m.san).join(' ');
   const source = line.title || (line.credit ? line.credit.replace(/^lichess/, 'https://lichess') : '');
   return {
-    title: words.title, screenTitle: `${words.top} ${words.main}`, wordsBy: words.by, songIds: [song.id], song: song.title, artist: song.artist,
+    title: words.title, screenTitle: `${words.top} ${words.main}`, wordsBy: words.by, songIds: [song.id], captions: words.captions, cover, song: song.title, artist: song.artist,
     position: mate.id, credit: source, fen: line.fen, theme: plan.theme, line: moves, length: line.length,
     description: [
       words.description, '', `Mate in ${line.length}: ${moves}`, source ? `Position: ${source}` : null, `Song: ${song.artist} - ${song.title}`, '',
       (task.settings.hashtags || []).join(' '),
     ].filter((l) => typeof l === 'string').join('\n').trim(),
   };
+}
+
+/** The mating piece against the king, in the edit's colours. A missing cover only means the platforms use a frame. */
+async function drawCover(dir, line, words, signal) {
+  try {
+    const edit = await readJson(path.join(dir, 'edit.json'));
+    const kicker = `${line.stats.queen_sac ? 'QUEEN SAC + ' : ''}MATE IN ${line.length}`;
+    await writeFile(path.join(dir, 'cover.json'), JSON.stringify({ theme: edit.theme, hero: edit.hero.slice(0, 2), rival: edit.villain.slice(0, 2), top: words.top, main: words.main, kicker }));
+    return await drawStill(dir, ['cover.json'], 'EditCover', 'cover.jpeg', signal);
+  } catch (err) {
+    signal.throwIfAborted();
+    console.error(`[cover] none: ${err.message}`);
+    return null;
+  }
 }
 
 /** One of the owner's themes (or any), the one used longest ago. */

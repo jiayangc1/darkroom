@@ -4,7 +4,7 @@ import { pool } from '../db.js';
 import config from '../config.js';
 import bunny from '../bunny.js';
 import { decrypt, encrypt } from './secrets.js';
-import { movePost } from './posts.js';
+import { captionFor, movePost } from './posts.js';
 import { PlatformError } from './platform-error.js';
 import { notify } from './notify.js';
 
@@ -137,7 +137,7 @@ async function poll(tok, p) {
   } else if (st.status === 'SEND_TO_USER_INBOX') {
     if (p.state === 'uploaded' && (await movePost(p, ['uploaded'], 'inbox', `next_at = now() + interval '30 minutes'`))) {
       // Drafts can't carry a caption, so the alert brings it along, ready to copy.
-      notify(p.show_id, `**Ready in your TikTok app.** Open the notification from Darkroom there and post it. Caption:\n${p.content.title}\n${(p.content.description.match(/#[\p{L}\p{N}_]+/gu) || []).join(' ')}`);
+      notify(p.show_id, `**Ready in your TikTok app.** Open the notification from Darkroom there and post it. Caption:\n${captionFor('tiktok', p.content)}`);
     } else {
       // Keep looking for three days, then leave it as a draft.
       await pool.query(`UPDATE posts SET next_at = CASE WHEN publish_at < now() - interval '3 days' THEN 'infinity' ELSE now() + interval '30 minutes' END WHERE id = $1`, [p.id]);

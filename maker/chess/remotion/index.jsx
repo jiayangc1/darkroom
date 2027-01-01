@@ -1,6 +1,6 @@
 import React from 'react';
 import { Composition, registerRoot, staticFile } from 'remotion';
-import { ChessEdit } from './ChessEdit.jsx';
+import { ChessEdit, EditCover } from './ChessEdit.jsx';
 import { ChessOpening, OpeningThumb } from './ChessOpening.jsx';
 
 const FPS = 60;
@@ -23,6 +23,7 @@ const Root = () => (
     id="ChessEdit" component={ChessEdit} width={1080} height={1920} fps={FPS}
     durationInFrames={FPS} calculateMetadata={calculateMetadata}
   />
+  <Composition id="EditCover" component={EditCover} width={1080} height={1920} fps={FPS} durationInFrames={1} />
   <Composition
     id="ChessOpening" component={ChessOpening} width={1920} height={1080} fps={FPS}
     durationInFrames={FPS} calculateMetadata={openingMetadata}

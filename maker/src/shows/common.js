@@ -38,6 +38,16 @@ export async function makeBundle(dir, files) {
   return bundle;
 }
 
+/** One frame of a composition as a base64 JPEG, drawn by headless Chrome from a bundle with `files` in it. */
+export async function drawStill(dir, files, composition, name, signal) {
+  const out = path.join(dir, name);
+  if (!existsSync(out)) {
+    const bundle = await makeBundle(dir, files);
+    await run(process.execPath, [path.join(import.meta.dirname, '../still.js'), bundle, composition, out], { signal, timeoutMs: 5 * 60_000 });
+  }
+  return (await readFile(out)).toString('base64');
+}
+
 export async function sendBundle(task, dir, files, signal) {
   const bundle = await makeBundle(dir, files);
   const archive = path.join(dir, 'bundle.tar.gz');

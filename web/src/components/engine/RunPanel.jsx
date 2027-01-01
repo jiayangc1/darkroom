@@ -80,13 +80,14 @@ function Progress({ run }) {
 function Words({ run, onDone }) {
   const [title, setTitle] = useState(run.content.title);
   const [description, setDescription] = useState(run.content.description || '');
+  const [captions, setCaptions] = useState(run.content.captions || {});
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const save = async (e) => {
     e.preventDefault();
     setBusy(true);
     try {
-      await api.patch(`/engine/runs/${run.id}/words`, { title, description });
+      await api.patch(`/engine/runs/${run.id}/words`, { title, description, captions });
       onDone(true);
     } catch (err) {
       setError(errorText(err));
@@ -96,14 +97,20 @@ function Words({ run, onDone }) {
   return (
     <form onSubmit={save} className="panel mt-5 space-y-4 p-4">
       <label className="block text-sm">
-        <span className="mb-1.5 flex justify-between"><span>Title</span><span className="text-dim">{title.length}/100</span></span>
+        <span className="mb-1.5 flex justify-between"><span>YouTube title</span><span className="text-dim">{title.length}/100</span></span>
         <input className="field" value={title} maxLength={100} required onChange={(e) => setTitle(e.target.value)} />
       </label>
       <label className="block text-sm">
-        <span className="mb-1.5 block">Description</span>
+        <span className="mb-1.5 block">YouTube description</span>
         <textarea className="field min-h-40" value={description} onChange={(e) => setDescription(e.target.value)} />
       </label>
-      <p className="text-sm text-dim">YouTube is updated even after posting. Instagram and TikTok only take these words before they post. To change the words inside the video, remake it.</p>
+      {(isWide(run) ? [] : ['instagram', 'tiktok']).map((p) => (
+        <label key={p} className="block text-sm">
+          <span className="mb-1.5 block">{PLATFORM[p]} caption</span>
+          <textarea className="field min-h-28" maxLength={2200} value={captions[p] || ''} placeholder="Empty: the YouTube title and description" onChange={(e) => setCaptions({ ...captions, [p]: e.target.value })} />
+        </label>
+      ))}
+      <p className="text-sm text-dim">YouTube is updated even after posting. Instagram and TikTok only take their captions before they post. To change the words inside the video, remake it.</p>
       {error && <p role="alert" className="text-sm text-stopbath">{error}</p>}
       <div className="flex gap-2">
         <button className="btn btn-primary" disabled={busy}>Save words</button>

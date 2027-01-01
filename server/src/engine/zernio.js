@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import { pool } from '../db.js';
 import config from '../config.js';
 import { decrypt, encrypt } from './secrets.js';
-import { movePost } from './posts.js';
+import { captionFor, movePost } from './posts.js';
 import { PlatformError } from './platform-error.js';
 import { titleOf } from './runs.js';
 import { notify } from './notify.js';
@@ -69,9 +69,6 @@ export async function revoke(channel) {
 
 export const startAt = (publishAt) => publishAt;
 
-/** TikTok shows one caption and no title; it allows 2,200 characters. */
-const caption = (c) => `${c.title}\n\n${c.description || ''}`.trim().slice(0, 2200);
-
 const session = (p) => (p.upload_session ? JSON.parse(decrypt(p.upload_session)) : null);
 
 /** The key is saved before the call and reused until it is answered, so a lost reply never posts the video twice. */
@@ -85,12 +82,13 @@ async function send(_tok, p) {
     throw new PlatformError('It is not known whether this reached TikTok. Check there before posting it again.', { status: 400 });
   }
   const made = await call('POST', '/posts', {
-    content: caption(p.content),
+    content: captionFor('tiktok', p.content),
     mediaItems: [{ type: 'video', url: p.output_url }],
     platforms: [{
       platform: 'tiktok', accountId: p.channel_ext_id.slice(PREFIX.length),
       platformOptions: {
-        privacyLevel: 'PUBLIC_TO_EVERYONE', allowComment: true, allowDuet: true, allowStitch: true, videoCoverTimestampMs: 800,
+        privacyLevel: 'PUBLIC_TO_EVERYONE', allowComment: true, allowDuet: true, allowStitch: true,
+        ...(p.content.coverUrl ? { thumbnailUrl: p.content.coverUrl } : { videoCoverTimestampMs: 800 }),
         contentPreviewConfirmed: true, expressConsentGiven: true, // the owner set this show to post by itself
       },
     }],

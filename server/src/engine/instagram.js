@@ -3,7 +3,7 @@
 import { pool } from '../db.js';
 import config from '../config.js';
 import { decrypt, encrypt } from './secrets.js';
-import { movePost } from './posts.js';
+import { captionFor, movePost } from './posts.js';
 import { PlatformError } from './platform-error.js';
 
 const GRAPH = 'https://graph.facebook.com/v27.0';
@@ -58,13 +58,11 @@ export const revoke = async () => {}; // Instagram has no call for this; the sav
 
 export const startAt = (publishAt) => new Date(publishAt.getTime() - PREPARE_MS);
 
-/** Reels captions allow 2,200 characters and 30 hashtags. */
-const caption = (c) => `${c.title}\n\n${c.description || ''}`.slice(0, 2200);
-
 async function prepare(tok, p) {
   if (!p.output_url) throw new PlatformError('The rendered file is no longer stored', { status: 400 });
   const made = await post(`${p.channel_ext_id}/media`, tok, {
-    media_type: 'REELS', video_url: p.output_url, caption: caption(p.content), share_to_feed: 'true', thumb_offset: '800',
+    media_type: 'REELS', video_url: p.output_url, caption: captionFor('instagram', p.content), share_to_feed: 'true',
+    ...(p.content.coverUrl ? { cover_url: p.content.coverUrl } : { thumb_offset: '800' }),
   });
   await movePost(p, ['pending'], 'uploading', `upload_session = $4, next_at = now() + interval '30 seconds'`, [encrypt(String(made.id))]);
 }
@@ -89,7 +87,7 @@ async function publish(tok, p) {
   if (s.status_code === 'PUBLISHED') {
     // It went out but we never heard back. Find it rather than post again.
     const list = await get(`${p.channel_ext_id}/media`, tok, { fields: 'id,caption,timestamp', limit: '10' });
-    id = list.data?.find((m) => (m.caption || '').startsWith(p.content.title))?.id || null;
+    id = list.data?.find((m) => (m.caption || '').split('\n')[0].trim() === captionFor('instagram', p.content).split('\n')[0].trim())?.id || null;
   } else if (s.status_code === 'FINISHED') {
     id = (await post(`${p.channel_ext_id}/media_publish`, tok, { creation_id: decrypt(p.upload_session) })).id;
   } else {

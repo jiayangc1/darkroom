@@ -39,7 +39,7 @@ const RUN_SQL = `
 
 const runPublic = (r) => ({
   id: r.id, show: { id: r.show_id, type: r.type, name: r.show_name }, timezone: r.timezone, kind: r.kind, day: r.day, state: r.state, take: r.take,
-  steps: r.steps, content: r.content, postAt: r.post_at, holdReason: r.hold_reason, error: r.error, posterUrl: r.poster_url, createdAt: r.created_at,
+  steps: r.steps, content: r.content, postAt: r.post_at, holdReason: r.hold_reason, error: r.error, posterUrl: (r.video?.width > r.video?.height ? null : r.content.coverUrl) || r.poster_url, createdAt: r.created_at,
   videoUrl: r.job_status === 'done' ? r.output_url : null, video: r.video,
   render: r.job_status ? { status: r.job_status, progress: r.job_status === 'done' ? 1 : Number(r.job_progress) || 0 } : null,
   posts: r.posts,
@@ -129,13 +129,20 @@ router.post('/runs/:id/:action', h(async (req, res) => {
   res.json(runPublic(await getRun(id(req))));
 }));
 
-/** Title and description. YouTube is updated even after posting; Instagram and TikTok only use them before. */
+/** Title, description and captions. YouTube is updated even after posting; Instagram and TikTok only use them before. */
 router.patch('/runs/:id/words', h(async (req, res) => {
   const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
   const description = typeof req.body?.description === 'string' ? req.body.description.trim() : '';
   if (!title || title.length > 100) throw bad('The title must be 1 to 100 characters');
   if (Buffer.byteLength(description) > 4900) throw bad('The description is too long');
   const run = await getRun(id(req));
+  const captions = {};
+  for (const p of ['instagram', 'tiktok']) {
+    const words = req.body?.captions?.[p];
+    if (words === undefined) continue;
+    if (typeof words !== 'string' || words.length > 2200) throw bad('Captions can be up to 2,200 characters');
+    captions[p] = words.trim();
+  }
   if (!run.content.title) throw new HttpError(409, 'too_early', 'The words are not written yet');
   const { rows } = await pool.query(
     `SELECT * FROM posts WHERE run_id = $1 AND take = $2 AND platform = 'youtube' AND state NOT IN ('removing', 'removed')`, [run.id, run.take],
@@ -151,7 +158,7 @@ router.patch('/runs/:id/words', h(async (req, res) => {
       throw new HttpError(502, 'youtube_error', err.message);
     }
   }
-  await pool.query('UPDATE runs SET content = content || $2::jsonb, updated_at = now() WHERE id = $1', [run.id, JSON.stringify({ title, description })]);
+  await pool.query('UPDATE runs SET content = content || $2::jsonb, updated_at = now() WHERE id = $1', [run.id, JSON.stringify({ title, description, captions: { ...run.content.captions, ...captions } })]);
   res.json(runPublic(await getRun(run.id)));
 }));
 

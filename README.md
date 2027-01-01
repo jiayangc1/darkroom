@@ -43,6 +43,9 @@ server: schedule, state, posting ◀──polls── maker (Linux container)
 | Instagram | publishes a Reel at the slot; edits only; Creator or Business account |
 | TikTok | publishes at the slot through [Zernio](https://zernio.com), which TikTok has approved; edits only. Without `ZERNIO_API_KEY`: sends a draft to your TikTok app, which you post; at most 5 unposted drafts a day |
 
+Every edit gets its own cover (`maker/chess/engine/cover.js`) and its own words for each platform: a YouTube title and
+description, an Instagram caption and a TikTok caption. All of them can be changed on the video's page before it posts.
+
 ```
 maker/chess     edits: engine, Python tools, and the Remotion bundle both shows share
 maker/opening   lessons: engine, script format, checker, voice and mix

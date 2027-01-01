@@ -4,6 +4,9 @@ import { advance, titleOf } from './runs.js';
 import { notify } from './notify.js';
 
 export const NAMES = { youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok' };
+/** What goes under the video on Instagram and TikTok: words written for that platform, else the title and description. Both allow 2,200 characters. */
+export const captionFor = (platform, c) => (c.captions?.[platform] || `${c.title}\n\n${c.description || ''}`).trim().slice(0, 2200);
+
 const ACTIVE = ['pending', 'uploading', 'uploaded', 'scheduled'];
 const GOOD = ['published', 'private', 'inbox'];
 

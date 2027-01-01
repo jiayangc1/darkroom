@@ -5,6 +5,8 @@ import { useEngine } from './useEngine.js';
 const SUBFRAMES = 9; // motion-blur samples per frame
 const paint = (frame) => window.renderFrame(frame, SUBFRAMES);
 
+const paintCover = () => window.cover();
+
 const FONTS = `
 @font-face{font-family:Anton;src:url(${staticFile('engine/assets/Anton.ttf')})}
 @font-face{font-family:Archivo;src:url(${staticFile('engine/assets/Archivo.ttf')})}`;
@@ -16,6 +18,17 @@ export const ChessEdit = () => {
       <style>{FONTS}</style>
       <canvas id="c" width={1080} height={1920} />
       <Audio src={staticFile('job/mix.wav')} />
+    </AbsoluteFill>
+  );
+};
+
+/** The picture shown before the video plays, and in the profile grid. */
+export const EditCover = () => {
+  useEngine('engine/cover.js', paintCover);
+  return (
+    <AbsoluteFill style={{ background: '#000' }}>
+      <style>{FONTS}</style>
+      <canvas id="c" width={1080} height={1920} />
     </AbsoluteFill>
   );
 };

@@ -1,5 +1,4 @@
 // The opening lesson: pick an opening, research it with Stockfish, write and check the script, voice it, then build the bundle.
-import { existsSync } from 'node:fs';
 import { cp, mkdir, readdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import { Chess } from 'chess.js';
@@ -8,7 +7,7 @@ import config from '../config.js';
 import { run } from '../exec.js';
 import { ask } from '../claude.js';
 import { prepareSong } from '../songs.js';
-import { dirOf, makeBundle, readJson, sendBundle, steps, Stop } from './common.js';
+import { dirOf, drawStill, readJson, sendBundle, steps, Stop } from './common.js';
 
 const HOME = path.join(import.meta.dirname, '../../opening');
 const MAX_SPOKEN = 5600; // characters; what a voice-over may cost at most
@@ -163,7 +162,7 @@ ${await reference('script-format.md')}`);
   }, (p) => `${Math.floor(p.seconds / 60)} min ${Math.round(p.seconds % 60)} s`);
 
   const files = ['build/timeline.json', 'build/master.wav'];
-  const thumbnail = await drawThumbnail(dir, signal);
+  const thumbnail = await drawStill(dir, ['build/timeline.json', 'build/master.wav'], 'OpeningThumb', 'thumbnail.jpeg', signal);
   await sendBundle(task, dir, files, signal);
 
   const md = await readFile(path.join(dir, `out/youtube.md`), 'utf8');
@@ -204,14 +203,4 @@ async function examine(dir, topic, script, node) {
   });
   const n = Number(/(\d+) characters to voice/.exec(out)?.[1]);
   return n > MAX_SPOKEN ? `${out}\nWARNINGS\n- ${n} characters is too long; the limit is 4,800` : out;
-}
-
-/** The thumbnail is drawn by the same engine, as a single frame in headless Chrome. */
-async function drawThumbnail(dir, signal) {
-  const out = path.join(dir, 'thumbnail.jpeg');
-  if (!existsSync(out)) {
-    const bundle = await makeBundle(dir, ['build/timeline.json', 'build/master.wav']);
-    await run(process.execPath, [path.join(import.meta.dirname, '../still.js'), bundle, 'OpeningThumb', out], { signal, timeoutMs: 5 * 60_000 });
-  }
-  return (await readFile(out)).toString('base64');
 }
