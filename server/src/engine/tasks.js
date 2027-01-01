@@ -120,7 +120,7 @@ async function completeMake(task, r) {
   if (!content.title || !content.position) throw new HttpError(400, 'bad_request', 'title and position are required');
   const job = await submitFromUpload(await engineAccount(), {
     uploadId: task.upload_id, composition: 'ChessEdit', inputProps: {}, webhookUrl: null,
-    renderOptions: { codec: 'h264', crf: 17, jpegQuality: 96, colorSpace: 'bt709', maxTabs: 2 }, // four tabs left the Mac critically low on memory
+    renderOptions: { codec: 'h264', crf: 17, jpegQuality: 96, colorSpace: 'bt709', maxTabs: 2 }, // the Mac also runs local AI models; leave them room
   });
   try {
     await tx(async (c) => {
