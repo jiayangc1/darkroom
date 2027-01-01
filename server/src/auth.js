@@ -69,6 +69,20 @@ export async function workerAuth(req, _res, next) {
   }
 }
 
+export async function makerAuth(req, _res, next) {
+  try {
+    const token = bearer(req);
+    if (!token || !token.startsWith('drm_')) throw new HttpError(401, 'unauthorized', 'Missing or invalid maker token');
+    const { rows } = await query('SELECT id, name FROM makers WHERE token_hash = $1 AND revoked_at IS NULL', [hashToken(token)]);
+    if (!rows[0]) throw new HttpError(401, 'unauthorized', 'Missing or invalid maker token');
+    req.maker = rows[0];
+    if (shouldTouch(rows[0].id)) query('UPDATE makers SET last_seen_at = now() WHERE id = $1', [rows[0].id]).catch(() => {});
+    next();
+  } catch (err) {
+    next(err);
+  }
+}
+
 /** Per-API-key request rate, from the account's limits. Use after apiKeyAuth. */
 export const keyRateLimit = rateLimit({
   windowMs: 60_000,

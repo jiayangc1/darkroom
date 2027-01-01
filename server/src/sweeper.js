@@ -66,7 +66,9 @@ async function expireUploads(c) {
 
 async function expireOutputs(c) {
   const { rows } = await c.query(
-    `SELECT id, output_path FROM jobs WHERE status = 'done' AND expires_at < now() LIMIT 50`,
+    `SELECT id, output_path FROM jobs WHERE status = 'done' AND expires_at < now()
+        AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.job_id = jobs.id AND r.state NOT IN ('posted', 'rehearsed', 'skipped', 'failed'))
+      LIMIT 50`,
   );
   for (const r of rows) {
     try {
@@ -138,7 +140,7 @@ async function pass(lockId, steps) {
   }
 }
 
-function loop(name, lockId, steps, intervalMs) {
+export function loop(name, lockId, steps, intervalMs) {
   let running = false;
   const tick = async () => {
     if (running) return;

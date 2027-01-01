@@ -67,6 +67,12 @@ const commands = {
     await query('INSERT INTO workers (id, name, token_hash) VALUES ($1, $2, $3)', [id, name, tokenHash]);
     console.log(`worker id: ${id}`);
   },
+  // Same idea for the media engine's maker; its tokens start with drm_.
+  async 'maker:register'(name, tokenHash) {
+    if (!name || !/^[0-9a-f]{64}$/.test(tokenHash || '')) throw new Error('usage: maker:register <name> <sha256-hex of token>');
+    await query('INSERT INTO makers (id, name, token_hash) VALUES ($1, $2, $3)', [randomUUID(), name, tokenHash]);
+    console.log('registered');
+  },
   async 'worker:list'() {
     const { rows } = await query('SELECT id, name, created_at, last_seen_at, revoked_at FROM workers ORDER BY created_at');
     console.table(rows);

@@ -9,6 +9,9 @@ import { pool } from './db.js';
 import { HttpError } from './auth.js';
 import publicRoutes from './routes/public.js';
 import workerRoutes from './routes/worker.js';
+import makerRoutes from './routes/maker.js';
+import { youtubeCallback } from './routes/oauth.js';
+import { startEngine } from './engine/scheduler.js';
 import mcpRouter from './mcp.js';
 import dashboardRoutes, { publicConfig } from './routes/dashboard.js';
 import { clerkWebhook, stripeWebhook } from './routes/inbound-webhooks.js';
@@ -47,7 +50,7 @@ function cspDirectives() {
     scriptSrc: ["'self'", ...clerk, 'https://challenges.cloudflare.com'],
     // Clerk Protect probes from per-instance hosts on several ports.
     connectSrc: ["'self'", ...clerk, 'https://*.client.protect.clerk.com:*', 'https://clerk-telemetry.com'],
-    imgSrc: ["'self'", 'data:', 'https://img.clerk.com'],
+    imgSrc: ["'self'", 'data:', 'https://img.clerk.com', ...(config.bunny.cdnBase ? [config.bunny.cdnBase] : [])],
     frameSrc: ["'self'", 'https://challenges.cloudflare.com'],
     workerSrc: ["'self'", 'blob:'],
     styleSrc: ["'self'", "'unsafe-inline'", 'https://fonts.googleapis.com'],
@@ -57,7 +60,7 @@ function cspDirectives() {
   };
 }
 
-const API_PREFIX = /^\/(v1|api|mcp|worker|webhooks|healthz)(\/|$)/;
+const API_PREFIX = /^\/(v1|api|mcp|worker|maker|oauth|webhooks|healthz)(\/|$)/;
 
 /** Serve the built SPA (web/dist) with an index.html fallback for client-side routes. */
 function serveWebApp(app) {
@@ -122,6 +125,8 @@ export function createApp() {
   app.use('/v1', publicRoutes);
   app.use('/mcp', mcpRouter);
   app.use('/worker', workerRoutes);
+  app.use('/maker', makerRoutes);
+  app.get('/oauth/youtube/callback', youtubeCallback);
   app.get(['/SKILL.md', '/skill.md'], skillRoute);
   app.get('/api/public-config', publicConfig);
   app.use('/api', dashboardRoutes);
@@ -153,11 +158,13 @@ async function main() {
   const app = createApp();
   const server = app.listen(config.port, () => console.log(`[darkroom] listening on :${config.port}`));
   const stopSweeper = startSweeper();
+  const stopEngine = startEngine();
   server.requestTimeout = 0; // large uploads; per-route limits apply instead
   server.headersTimeout = 60_000;
   const shutdown = () => {
     console.log('[darkroom] shutting down');
     stopSweeper();
+    stopEngine();
     server.close(() => pool.end().then(() => process.exit(0)));
     setTimeout(() => process.exit(1), 30_000).unref();
   };

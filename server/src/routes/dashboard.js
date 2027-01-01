@@ -14,6 +14,7 @@ import { getJobFor, listJobsFor, cancelJob, UUID_RE } from '../jobs/service.js';
 import { workerStatus, queuedCount, withLiveStatus } from '../status.js';
 import { createCheckout } from '../billing/stripe.js';
 import adminRoutes from './admin-api.js';
+import engineRoutes from './engine-api.js';
 
 const MAX_KEYS = 10;
 
@@ -175,6 +176,7 @@ router.get('/status', h(async (_req, res) => {
 }));
 
 router.use('/admin', adminRoutes);
+router.use('/engine', engineRoutes);
 
 export default router;
 export { ledgerPublic };
