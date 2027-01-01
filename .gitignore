@@ -3,3 +3,7 @@ node_modules/
 .superpowers/
 *.log
 web/dist/
+maker/chess/bundle/
+maker/chess/.public/
+maker/chess/sfx/
+__pycache__/

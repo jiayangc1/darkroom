@@ -118,6 +118,8 @@ async function main() {
       codec: o.codec || 'h264',
       ...(o.crf !== undefined ? { crf: o.crf } : {}),
       ...(o.scale ? { scale: o.scale } : {}),
+      ...(o.jpegQuality ? { jpegQuality: o.jpegQuality } : {}),
+      ...(o.colorSpace ? { colorSpace: o.colorSpace } : {}),
       ...(o.frameRange ? { frameRange: [o.frameRange[0], Math.min(o.frameRange[1], composition.durationInFrames - 1)] } : {}),
       concurrency: tabs,
       outputLocation,

@@ -1,0 +1,10 @@
+[
+{"id": "lasker-thomas-1912", "title": "Edward Lasker v Thomas, London 1912", "fen": "rn3rk1/pbppq1pp/1p2pb2/4N2Q/3PN3/3B4/PPP2PPP/R3K2R w KQ - 6 11", "moves": "Qxh7+ Kxh7 Nxf6+ Kh6 Neg4+ Kg5 h4+ Kf4 g3+ Kf3 Be2+ Kg2 Rh2+ Kg1 O-O-O#"},
+{"id": "hungry-rook", "title": "Windmill: the rook eats the 7th rank (composed)", "fen": "2r4k/1QbbnpRN/q4BP1/8/8/8/1r3PPP/6K1 w - - 0 1", "moves": "Rxf7+ Kg8 Qxc8+ Qxc8 Rg7+ Kh8 Rxe7+ Kg8 Rg7+ Kh8 Rxd7+ Kg8 Rg7+ Kh8 Rxc7+ Kg8 Rxc8#"},
+{"id": "opera-1858", "title": "Morphy's Opera Game, Paris 1858", "fen": "4kb1r/p2n1ppp/4q3/4p1B1/4P3/1Q6/PPP2PPP/2KR4 w k - 1 16", "moves": "Qb8+ Nxb8 Rd8#"},
+{"id": "evergreen-1852", "title": "Anderssen's Evergreen Game, Berlin 1852", "fen": "1r2k1r1/pbppnp1p/1b3P2/8/Q7/B1PB1q2/P4PPP/3R2K1 w - - 0 21", "moves": "Qxd7+ Kxd7 Bf5+ Ke8 Bd7+ Kf8 Bxe7#"},
+{"id": "immortal-1851", "title": "Anderssen's Immortal Game, London 1851", "fen": "r1bk2nr/p2p1pNp/n2B4/1p1NP2P/6P1/3P1Q2/P1P1K3/q5b1 w - - 1 22", "moves": "Qf6+ Nxf6 Be7#"},
+{"id": "reti-tartakower-1910", "title": "Reti v Tartakower, Vienna 1910", "fen": "rnb1kb1r/pp3ppp/2p5/4q3/4n3/3Q4/PPPB1PPP/2KR1BNR w kq - 0 9", "moves": "Qd8+ Kxd8 Bg5+ Kc7 Bd8#"},
+{"id": "smothered-classic", "title": "The smothered mate, Lucena 1497", "fen": "5r1k/6pp/7N/8/2Q5/8/5PPP/6K1 w - - 0 1", "moves": "Qg8+ Rxg8 Nf7#"},
+{"id": "damiano-1512", "title": "Damiano's double rook sacrifice, 1512", "fen": "5rk1/6p1/6P1/7R/8/8/1K6/2Q1R3 w - - 0 1", "moves": "Rh8+ Kxh8 Rh1+ Kg8 Rh8+ Kxh8 Qh1+ Kg8 Qh7#"}
+]

@@ -7,6 +7,7 @@ COPY package.json package-lock.json ./
 COPY server/package.json server/
 COPY worker/package.json worker/
 COPY cli/package.json cli/
+COPY maker/package.json maker/
 COPY web/package.json web/
 RUN npm ci -w web --include-workspace-root=false
 COPY web/ web/
@@ -20,6 +21,7 @@ COPY package.json package-lock.json ./
 COPY server/package.json server/
 COPY worker/package.json worker/
 COPY cli/package.json cli/
+COPY maker/package.json maker/
 COPY web/package.json web/
 RUN npm ci --omit=dev -w server --include-workspace-root=false && npm cache clean --force
 COPY server/ server/

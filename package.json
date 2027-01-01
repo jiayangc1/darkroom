@@ -5,6 +5,7 @@
   "workspaces": [
     "server",
     "worker",
+    "maker",
     "cli",
     "web"
   ],
