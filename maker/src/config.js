@@ -13,7 +13,8 @@ const config = {
   dataDir,
   cacheDir,
   python: env.PYTHON || path.join(cacheDir, 'venv/bin/python'),
-  ytDlp: env.YT_DLP || path.join(cacheDir, 'venv/bin/yt-dlp'),
+  musicUrl: (env.GMS_MUSIC_URL || 'https://55gms.com').replace(/\/$/, ''), // 55GMS music API, the only source of songs
+  musicKey: env.GMS_MUSIC_KEY || '',
   sfxDir: env.CHESS_SFX || path.join(dataDir, 'sfx'), // private sound effects, never in the repo
   songsDir: path.join(dataDir, 'songs'),
   workDir: path.join(dataDir, 'work'),

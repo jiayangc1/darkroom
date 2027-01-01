@@ -1,4 +1,4 @@
-// Songs: download once, analyse once, keep both on disk.
+// Songs come from the 55GMS music API: found and downloaded once, analysed once, both kept on disk.
 import { existsSync } from 'node:fs';
 import { mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -6,39 +6,77 @@ import config from './config.js';
 import { run } from './exec.js';
 
 const SCRIPTS = path.join(import.meta.dirname, '../chess/scripts');
+const MIN_SECONDS = 45;
+const MAX_SECONDS = 420;
 const files = (id) => ({ wav: path.join(config.songsDir, `${id}.wav`), info: path.join(config.songsDir, `${id}.json`) });
 
-const NOISE = /\s*[([][^)\]]*\b(official|audio|video|lyrics?|visuali[sz]er|hd|4k)\b[^)\]]*[)\]]/gi;
-function nameOf(meta) {
-  let title = (meta.track || meta.title || '').replace(NOISE, '').trim();
-  let artist = meta.artist || '';
-  if (!artist && title.includes(' - ')) [artist, title] = [title.split(' - ')[0], title.split(' - ').slice(1).join(' - ')];
-  if (title.length > 32) title = title.replace(/\s*[([][^)\]]*[)\]]/g, '') || title; // long artist credits don't fit on screen
-  return { title: title.trim(), artist: (artist || meta.uploader || '').replace(/ - Topic$/, '').trim() };
+/** The song itself can't be used; asking again would give the same answer. */
+class Unusable extends Error {}
+
+async function music(route, signal) {
+  if (!config.musicKey) throw new Error('GMS_MUSIC_KEY is not set');
+  const res = await fetch(`${config.musicUrl}/api/v1/music/${route}`, {
+    headers: { Authorization: `Bearer ${config.musicKey}` }, signal: AbortSignal.any([signal, AbortSignal.timeout(30_000)]),
+  });
+  const data = await res.json().catch(() => ({}));
+  if (res.ok) return data;
+  if ([400, 404, 422].includes(res.status)) throw new Unusable('55GMS music does not have this song');
+  if (res.status === 403) throw new Unusable('55GMS music cannot play this song');
+  throw new Error(`55GMS music answered ${res.status}: ${data.message || data.error || 'request failed'}`);
 }
+
+const plain = (s) => s.toLowerCase().normalize('NFKD').replace(/[^\p{L}\p{N}]+/gu, ' ').trim();
+const LINK = /(?:[?&]v=|youtu\.be\/|\/shorts\/)([\w-]{11})/;
+
+/** The track meant by a link or "Artist - Title". The artist must match: a best match can be someone else's cover. */
+async function findTrack(query, signal) {
+  const id = LINK.exec(query)?.[1];
+  if (id) return music(`tracks/${id}`, signal);
+  const { tracks = [] } = await music(`search?q=${encodeURIComponent(query)}`, signal);
+  const dash = query.indexOf(' - ');
+  const words = dash > 0 ? plain(query.slice(0, dash)).split(' ').filter((w) => w.length > 2 && w !== 'feat') : [];
+  const fits = (t) => t.duration >= MIN_SECONDS && t.duration <= MAX_SECONDS;
+  const found = tracks.find((t) => fits(t) && (!words.length || words.some((w) => plain(t.artist).includes(w))));
+  if (found) return found;
+  throw new Unusable(tracks.length ? `55GMS music has no match by that artist (closest: ${tracks[0].artist} - ${tracks[0].title})` : '55GMS music does not have this song');
+}
+
+/** Titles go on screen, so drop "(feat. …)" and similar when they are long. */
+const shortTitle = (t) => (t.length > 24 ? t.replace(/\s*[([][^)\]]*[)\]]/g, '') || t : t);
 
 /** Download and analyse a song unless that is already done. Returns { usable, reason, title, artist, bpm, drops, duration, wav, analysis }. */
 export async function prepareSong(song, signal) {
   const f = files(song.id);
   if (existsSync(f.wav) && existsSync(f.info)) return { ...JSON.parse(await readFile(f.info, 'utf8')), wav: f.wav };
   await mkdir(config.songsDir, { recursive: true });
-  const isLink = /^https:\/\//i.test(song.query);
-  const { stdout } = await run(config.ytDlp, [
-    '--no-playlist', '--no-progress', '--js-runtimes', `node:${process.execPath}`, '-x', '--audio-format', 'wav',
-    '--match-filters', 'duration>=45 & duration<=420 & !is_live',
-    '--print', 'after_move:%(.{title,track,artist,uploader,duration})j', '-o', path.join(config.songsDir, `${song.id}.%(ext)s`),
-    '--', isLink ? song.query : `ytsearch1:${song.query} audio`,
-  ], { signal, timeoutMs: 5 * 60_000 });
-  const meta = stdout.trim().split('\n').filter((l) => l.startsWith('{')).pop();
-  if (!meta || !existsSync(f.wav)) return { usable: false, reason: 'Nothing between 45 seconds and 7 minutes was found' };
-  const m = JSON.parse(meta);
+  let track;
+  let link;
+  try {
+    track = await findTrack(song.query, signal);
+    if (!(track.duration >= MIN_SECONDS && track.duration <= MAX_SECONDS)) throw new Unusable('It is not between 45 seconds and 7 minutes long');
+    link = await music(`tracks/${track.id}/link`, signal);
+  } catch (err) {
+    if (err instanceof Unusable) return { usable: false, reason: err.message, title: track?.title, artist: track?.artist };
+    throw err;
+  }
+  const names = { title: shortTitle(track.title), artist: track.artist };
+  const audio = path.join(config.songsDir, `${song.id}.download`);
+  try {
+    const res = await fetch(link.url, { signal: AbortSignal.any([signal, AbortSignal.timeout(3 * 60_000)]) }); // the first play can take a while to start
+    if (res.status === 403) return { usable: false, reason: '55GMS music cannot play this song', ...names };
+    if (!res.ok) throw new Error(`55GMS music could not send the song (${res.status})`);
+    await writeFile(audio, Buffer.from(await res.arrayBuffer()));
+    await run('ffmpeg', ['-v', 'error', '-y', '-i', audio, '-vn', '-ar', '48000', '-ac', '2', f.wav], { signal, timeoutMs: 2 * 60_000 });
+  } finally {
+    await rm(audio, { force: true });
+  }
   const tmp = `${f.info}.analysis`;
   await run(config.python, [path.join(SCRIPTS, 'analyze_song.py'), f.wav, '-o', tmp], { signal, timeoutMs: 3 * 60_000 });
   const analysis = JSON.parse(await readFile(tmp, 'utf8'));
   await rm(tmp, { force: true });
   const info = {
     usable: analysis.usable, reason: analysis.usable ? null : 'No two clear drops with a quiet moment before them, so the cuts would not land',
-    ...nameOf(m), bpm: Math.round(analysis.bpm), drops: analysis.drops.length, duration: Math.round(m.duration), analysis,
+    ...names, bpm: Math.round(analysis.bpm), drops: analysis.drops.length, duration: track.duration, analysis,
   };
   if (info.usable) await writeFile(f.info, JSON.stringify(info));
   else await rm(f.wav, { force: true });

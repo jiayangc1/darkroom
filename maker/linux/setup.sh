@@ -19,8 +19,7 @@ id maker >/dev/null 2>&1 || useradd --system --home /var/lib/darkroom-maker --sh
 mkdir -p "$CACHE" "$DATA/sfx"
 
 [ -x "$CACHE/venv/bin/python" ] || python3 -m venv "$CACHE/venv"
-# yt-dlp is upgraded on every run: old versions stop working as YouTube changes.
-"$CACHE/venv/bin/pip" install -q --upgrade numpy chess soundfile "yt-dlp[default]"
+"$CACHE/venv/bin/pip" install -q numpy chess soundfile
 
 if ! ls "$CACHE"/stockfish/stockfish-* >/dev/null 2>&1; then
   grep -q avx2 /proc/cpuinfo && WANT='ubuntu-x86-64-avx2\|linux.*x86-64-universal' || WANT='ubuntu-x86-64-sse41-popcnt\|linux.*x86-64-universal'
@@ -37,7 +36,7 @@ if [ ! -f maker/.env ]; then
   cp maker/.env.example maker/.env
   printf 'DATA_DIR=%s\nCHESS_CACHE=%s\n' "$DATA" "$CACHE" >> maker/.env
   chmod 600 maker/.env
-  echo "Fill in SERVER_URL, MAKER_TOKEN and CLAUDE_CODE_OAUTH_TOKEN in $REPO/maker/.env, copy the sound effects to $DATA/sfx, then run this again."
+  echo "Fill in SERVER_URL, MAKER_TOKEN, GMS_MUSIC_KEY and CLAUDE_CODE_OAUTH_TOKEN in $REPO/maker/.env, copy the sound effects to $DATA/sfx, then run this again."
   exit 0
 fi
 ls "$DATA"/sfx/*.mp3 >/dev/null 2>&1 || { echo "No sound effects in $DATA/sfx. Copy them from the chess-edit skill's engine/sfx folder first."; exit 1; }

@@ -210,7 +210,7 @@ router.post('/songs', h(async (req, res) => {
   if (!lines.length) throw bad('Type at least one song');
   if (lines.length > 50 || lines.some((l) => l.length > 200)) throw bad('Up to 50 songs at a time, 200 characters each');
   for (const l of lines) {
-    if (/^[a-z]+:/i.test(l) && !/^https:\/\/((www|music|m)\.)?(youtube\.com|youtu\.be)\//i.test(l)) throw bad(`Only YouTube links work: ${l}`);
+    if (/^[a-z]+:/i.test(l) && !/^https:\/\/((www|music|m)\.)?(youtube\.com|youtu\.be)\//i.test(l)) throw bad(`Links must be YouTube or YouTube Music links: ${l}`);
   }
   let added = 0;
   await tx(async (c) => {
