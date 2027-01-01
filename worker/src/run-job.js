@@ -18,7 +18,8 @@ const GUARD = path.join(here, 'child', 'node-guard.js');
 class Stop extends Error {} // thrown to unwind once the job has been settled elsewhere
 
 /** Run one claimed job. Result tells the main loop whether to cool down (memory pressure). */
-export async function runJob(job, { tabs }) {
+export async function runJob(job, { tabs: allowed }) {
+  const tabs = Math.min(allowed, job.renderOptions?.maxTabs || allowed); // heavy WebGL videos ask for fewer
   const dir = path.join(config.workDir, job.id);
   const tag = `[job ${job.id.slice(0, 8)}]`;
   const started = Date.now();
