@@ -43,7 +43,9 @@ async function call(tok, method, path, body) {
 
 async function tokens(params) {
   const res = await request(`${API}/oauth/token/`, {
-    method: 'POST', body: new URLSearchParams({ client_key: config.engine.tiktokClientKey, client_secret: config.engine.tiktokClientSecret, ...params }),
+    method: 'POST',
+    headers: { 'Content-Type': 'application/x-www-form-urlencoded' }, // set by hand: TikTok rejects the charset fetch would add
+    body: new URLSearchParams({ client_key: config.engine.tiktokClientKey, client_secret: config.engine.tiktokClientSecret, ...params }).toString(),
   });
   const t = await res.json().catch(() => ({}));
   if (!res.ok || t.error) throw new PlatformError(t.error_description || `TikTok sign-in failed (${res.status})`, { status: res.status, reconnect: t.error === 'invalid_grant' });
