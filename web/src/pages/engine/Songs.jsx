@@ -1,0 +1,86 @@
+import { useState } from 'react';
+import { RotateCcw, Trash2 } from 'lucide-react';
+import { api, errorText } from '../../api.js';
+import { ago } from '../../format.js';
+import { useEngine } from '../../engine.js';
+import Switch from '../../components/engine/Switch.jsx';
+
+const STATUS = { new: ['Checking', 'text-safelight'], ready: ['Ready', 'text-fixer'], rejected: ['Not usable', 'text-stopbath'] };
+
+export default function Songs() {
+  const { data, error, reload } = useEngine('/songs', 6000);
+  const show = useEngine('/show');
+  const [text, setText] = useState('');
+  const [note, setNote] = useState(null);
+  const [failed, setFailed] = useState(null);
+
+  const run = async (fn) => {
+    setFailed(null);
+    setNote(null);
+    try {
+      await fn();
+      await reload();
+    } catch (e) {
+      setFailed(errorText(e));
+    }
+  };
+  const add = (e) => {
+    e.preventDefault();
+    run(async () => {
+      const r = (await api.post('/engine/songs', { songs: text })).data;
+      setText('');
+      setNote(`Added ${r.added}${r.skipped ? `, ${r.skipped} already listed` : ''}`);
+    });
+  };
+  const remove = (s) => window.confirm(`Remove ${s.title || s.query}?`) && run(() => api.delete(`/engine/songs/${s.id}`));
+  const songs = data?.songs || [];
+  const unused = songs.filter((s) => s.status === 'ready' && !s.lastUsedAt).length;
+
+  return (
+    <div>
+      <h1 className="h-display text-5xl">Songs</h1>
+      <p className="mt-3 text-dim">{data ? `${unused} unused and ready. Each video uses a new one; after that, songs come back once ${data.reuseDays} days have passed.` : ' '}</p>
+
+      <form onSubmit={add} className="mt-8">
+        <label className="block text-sm">
+          <span className="mb-1.5 block">Add songs, one per line</span>
+          <textarea className="field min-h-24" placeholder={'Artist - Title\nhttps://www.youtube.com/watch?v=…'} value={text} onChange={(e) => setText(e.target.value)} />
+        </label>
+        <div className="mt-3 flex items-center gap-4">
+          <button className="btn btn-primary" disabled={!text.trim()}>Add songs</button>
+          <span role="status" className="text-sm text-fixer">{note}</span>
+        </div>
+      </form>
+      {(failed || error || show.error) && <p role="alert" className="mt-3 text-sm text-stopbath">{failed || error || show.error}</p>}
+
+      {show.data && (
+        <div className="mt-6 border-y border-seam">
+          <Switch
+            checked={Boolean(show.data.settings.topUp)} label="Find more songs for me" hint="When fewer than 10 unused songs are left, Claude suggests well-known phonk tracks and the usable ones are added."
+            onChange={(v) => run(async () => show.setData((await api.patch('/engine/show', { settings: { topUp: v } })).data))}
+          />
+        </div>
+      )}
+
+      <ul className="mt-6 divide-y divide-seam">
+        {songs.map((s) => (
+          <li key={s.id} className="flex items-center gap-4 py-3">
+            <div className="min-w-0 flex-1">
+              <div className="truncate font-medium">{s.title || s.query}</div>
+              <div className="truncate text-sm text-dim">
+                {s.status === 'rejected' ? s.reason : [s.artist, s.info?.bpm && `${s.info.bpm} BPM`, s.source === 'auto' && 'suggested by Claude'].filter(Boolean).join(', ')}
+              </div>
+            </div>
+            <div className="shrink-0 text-right text-sm">
+              <div className={STATUS[s.status][1]}>{STATUS[s.status][0]}</div>
+              {s.lastUsedAt && <div className="text-dim">Used {ago(s.lastUsedAt)}</div>}
+            </div>
+            {s.status === 'rejected' && <button className="btn !px-2" aria-label={`Check ${s.title || s.query} again`} title="Check again" onClick={() => run(() => api.post(`/engine/songs/${s.id}/recheck`))}><RotateCcw size={14} /></button>}
+            <button className="btn btn-danger !px-2" aria-label={`Remove ${s.title || s.query}`} title="Remove" onClick={() => remove(s)}><Trash2 size={14} /></button>
+          </li>
+        ))}
+      </ul>
+      {data && !songs.length && <p className="mt-6 text-dim">No songs yet. Add a few above to get started.</p>}
+    </div>
+  );
+}

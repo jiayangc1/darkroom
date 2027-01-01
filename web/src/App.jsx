@@ -1,4 +1,4 @@
-import { createBrowserRouter, RouterProvider, Outlet, useNavigate, Navigate } from 'react-router';
+import { createBrowserRouter, RouterProvider, Outlet, useNavigate, useOutletContext, Navigate } from 'react-router';
 import { ClerkProvider, SignIn, SignUp, useAuth } from '@clerk/react';
 import { ConfigContext } from './config.js';
 import Layout from './components/Layout.jsx';
@@ -10,6 +10,11 @@ import Keys from './pages/Keys.jsx';
 import Billing from './pages/Billing.jsx';
 import Settings from './pages/Settings.jsx';
 import Admin from './pages/admin/Admin.jsx';
+import Today from './pages/engine/Today.jsx';
+import { Video, Videos } from './pages/engine/Videos.jsx';
+import Show from './pages/engine/Show.jsx';
+import Songs from './pages/engine/Songs.jsx';
+import Channels from './pages/engine/Channels.jsx';
 
 const appearance = {
   variables: {
@@ -54,6 +59,16 @@ function Protected() {
   return <Layout />;
 }
 
+/** The media engine is the owner's; everyone else lands on their render jobs. */
+function Home() {
+  return useOutletContext().me.isAdmin ? <Today /> : <Jobs />;
+}
+
+function OwnerOnly() {
+  const ctx = useOutletContext();
+  return ctx.me.isAdmin ? <Outlet context={ctx} /> : <Navigate to="/app" replace />;
+}
+
 function AuthPage({ children }) {
   return (
     <div className="min-h-screen grid place-items-center px-4 py-12">
@@ -77,7 +92,18 @@ export default function App({ config }) {
           path: '/app',
           element: <Protected />,
           children: [
-            { index: true, element: <Jobs /> },
+            { index: true, element: <Home /> },
+            {
+              element: <OwnerOnly />,
+              children: [
+                { path: 'videos', element: <Videos /> },
+                { path: 'videos/:id', element: <Video /> },
+                { path: 'show', element: <Show /> },
+                { path: 'songs', element: <Songs /> },
+                { path: 'channels', element: <Channels /> },
+              ],
+            },
+            { path: 'jobs', element: <Jobs /> },
             { path: 'jobs/:id', element: <JobDetail /> },
             { path: 'start', element: <GetStarted /> },
             { path: 'keys', element: <Keys /> },

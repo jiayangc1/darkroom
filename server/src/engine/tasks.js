@@ -1,7 +1,6 @@
 // Work for the maker: claiming, leases, and what each finished task does to its run.
 import { randomUUID } from 'node:crypto';
-import { stat, unlink } from 'node:fs/promises';
-import { writeFile, mkdir } from 'node:fs/promises';
+import { mkdir, stat, unlink, writeFile } from 'node:fs/promises';
 import path from 'node:path';
 import config, { accountLimits } from '../config.js';
 import { HttpError, hashToken, newToken } from '../auth.js';
@@ -86,6 +85,7 @@ export async function progress(task, { step, state, detail }) {
 export async function receiveBundle(req, task) {
   const acct = await engineAccount();
   const limits = accountLimits(acct);
+  await mkdir(config.uploadDir, { recursive: true });
   const { spool } = await receiveRaw(req, limits.bundleMaxBytes);
   try {
     const info = await inspectBundle(spool, limits);

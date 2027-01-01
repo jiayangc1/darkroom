@@ -1,19 +1,41 @@
 import { useCallback, useEffect, useState } from 'react';
 import { NavLink, Outlet, useLocation } from 'react-router';
 import { UserButton, useAuth } from '@clerk/react';
-import { Film, KeyRound, Wallet, Settings as SettingsIcon, Rocket, Shield } from 'lucide-react';
+import { Aperture, CalendarClock, Clapperboard, Film, KeyRound, Music2, Radio, Wallet, Settings as SettingsIcon, Rocket, Shield } from 'lucide-react';
 import { api, setTokenGetter, errorText } from '../api.js';
 import FilmEdge from './FilmEdge.jsx';
 import StatusLine from './StatusLine.jsx';
 import WaitingRoom from '../pages/WaitingRoom.jsx';
 
+const ENGINE_NAV = [
+  { to: '/app', label: 'Today', icon: Aperture, end: true },
+  { to: '/app/videos', label: 'Videos', icon: Clapperboard },
+  { to: '/app/show', label: 'Show', icon: CalendarClock },
+  { to: '/app/songs', label: 'Songs', icon: Music2 },
+  { to: '/app/channels', label: 'Channels', icon: Radio },
+];
+
 const NAV = [
-  { to: '/app', label: 'Jobs', icon: Film, end: true },
+  { to: '/app/jobs', label: 'Jobs', icon: Film },
   { to: '/app/start', label: 'Connect an agent', icon: Rocket },
   { to: '/app/keys', label: 'API keys', icon: KeyRound },
   { to: '/app/billing', label: 'Credits', icon: Wallet },
   { to: '/app/settings', label: 'Settings', icon: SettingsIcon },
 ];
+
+function NavItem({ to, label, icon: Icon, end }) {
+  return (
+    <NavLink
+      to={to}
+      end={end}
+      className={({ isActive }) =>
+        `flex shrink-0 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm ${isActive ? 'bg-tray text-paper' : 'text-dim hover:text-paper'}`}
+    >
+      <Icon size={16} strokeWidth={1.75} />
+      {label}
+    </NavLink>
+  );
+}
 
 export default function Layout() {
   const { getToken } = useAuth();
@@ -41,18 +63,13 @@ export default function Layout() {
           </div>
         </div>
         <nav className="flex gap-1 overflow-x-auto px-3 pb-3 md:flex-col md:pb-0">
-          {nav.map(({ to, label, icon: Icon, end }) => (
-            <NavLink
-              key={to}
-              to={to}
-              end={end}
-              className={({ isActive }) =>
-                `flex shrink-0 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm ${isActive ? 'bg-tray text-paper' : 'text-dim hover:text-paper'}`}
-            >
-              <Icon size={16} strokeWidth={1.75} />
-              {label}
-            </NavLink>
-          ))}
+          {me?.isAdmin && (
+            <>
+              {ENGINE_NAV.map((n) => <NavItem key={n.to} {...n} />)}
+              <div className="hidden px-2.5 pb-1 pt-6 text-xs text-dim md:block">Render API</div>
+            </>
+          )}
+          {nav.map((n) => <NavItem key={n.to} {...n} />)}
         </nav>
         <div className="hidden px-5 py-4 md:absolute md:bottom-0 md:block md:w-full">
           {me && (

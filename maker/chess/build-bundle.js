@@ -13,6 +13,6 @@ await mkdir(publicDir, { recursive: true });
 await cp(path.join(here, 'engine'), path.join(publicDir, 'engine'), { recursive: true });
 await bundle({ entryPoint: path.join(here, 'remotion/index.jsx'), publicDir, outDir });
 await rm(publicDir, { recursive: true, force: true });
-// Every run uploads this folder, so leave the source maps out.
-for (const f of await readdir(outDir)) if (f.endsWith('.map')) await rm(path.join(outDir, f));
+// Every run uploads this folder, so leave out the source maps, except the one Remotion insists on.
+for (const f of await readdir(outDir)) if (f.endsWith('.map') && f !== 'bundle.js.map') await rm(path.join(outDir, f));
 console.log(`chess bundle: ${outDir}`);

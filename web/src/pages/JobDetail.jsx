@@ -49,7 +49,7 @@ export default function JobDetail() {
 
   return (
     <div className="develop">
-      <Link to="/app" className="inline-flex items-center gap-1 text-sm text-dim hover:text-paper"><ArrowLeft size={14} /> Jobs</Link>
+      <Link to="/app/jobs" className="inline-flex items-center gap-1 text-sm text-dim hover:text-paper"><ArrowLeft size={14} /> Jobs</Link>
       <div className="mt-4 flex flex-wrap items-center gap-4">
         <h1 className="h-display text-5xl">{job.composition}</h1>
         <JobStatusBadge status={job.status} progress={job.progress} />

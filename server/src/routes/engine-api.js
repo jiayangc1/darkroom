@@ -94,6 +94,8 @@ router.get('/runs', h(async (req, res) => {
   res.json({ runs: rows.map(runPublic), next: rows.length === 24 ? rows[23].created_at : null });
 }));
 
+router.get('/runs/:id', h(async (req, res) => res.json(runPublic(await getRun(id(req))))));
+
 router.post('/runs', h(async (_req, res) => {
   const show = await ensureShow();
   const busy = await pool.query(`SELECT 1 FROM runs WHERE kind = 'manual' AND state IN ('making', 'rendering', 'checking')`);
@@ -142,6 +144,8 @@ function validZone(tz) {
     return false;
   }
 }
+router.get('/show', h(async (_req, res) => res.json(showPublic(await ensureShow()))));
+
 const TIME_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 router.patch('/show', h(async (req, res) => {
