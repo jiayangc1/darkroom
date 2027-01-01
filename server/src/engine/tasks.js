@@ -18,9 +18,9 @@ const lost = () => new HttpError(409, 'not_owner', 'This maker no longer holds t
 
 /** How each kind of show is made: its music, how it renders, and what the maker must report. */
 const TYPES = {
-  // Two tabs: the Mac also runs local AI models; leave them room.
+  // Edits are heavy on the GPU and the Mac also runs local AI models, so they get two tabs. Lessons are light.
   chess: { songs: 'phonk', composition: 'ChessEdit', render: { codec: 'h264', crf: 17, jpegQuality: 96, colorSpace: 'bt709', maxTabs: 2 } },
-  opening: { songs: 'background', composition: 'ChessOpening', render: { codec: 'h264', crf: 18, jpegQuality: 94, colorSpace: 'bt709', maxTabs: 2 } },
+  opening: { songs: 'background', composition: 'ChessOpening', render: { codec: 'h264', crf: 18, jpegQuality: 94, colorSpace: 'bt709', maxTabs: 4 } },
 };
 
 /**
