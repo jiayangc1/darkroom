@@ -10,7 +10,7 @@ import WaitingRoom from '../pages/WaitingRoom.jsx';
 const ENGINE_NAV = [
   { to: '/app', label: 'Today', icon: Aperture, end: true },
   { to: '/app/videos', label: 'Videos', icon: Clapperboard },
-  { to: '/app/show', label: 'Show', icon: CalendarClock },
+  { to: '/app/shows', label: 'Shows', icon: CalendarClock },
   { to: '/app/songs', label: 'Songs', icon: Music2 },
   { to: '/app/channels', label: 'Channels', icon: Radio },
 ];

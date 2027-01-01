@@ -5,11 +5,16 @@ import { ago } from '../../format.js';
 import { useEngine } from '../../engine.js';
 import Switch from '../../components/engine/Switch.jsx';
 
+const KINDS = {
+  phonk: { label: 'For chess edits', show: 'chess', topUp: 'When fewer than 10 unused songs are left and the show is on, Claude suggests well-known phonk tracks and the usable ones are added.' },
+  background: { label: 'For lessons', show: 'opening', topUp: 'When fewer than 4 tracks are left and the show is on, Claude suggests calm instrumentals.' },
+};
 const STATUS = { new: ['Checking', 'text-safelight'], ready: ['Ready', 'text-fixer'], rejected: ['Not usable', 'text-stopbath'] };
 
 export default function Songs() {
   const { data, error, reload } = useEngine('/songs', 6000);
-  const show = useEngine('/show');
+  const shows = useEngine('/shows');
+  const [kind, setKind] = useState('phonk');
   const [text, setText] = useState('');
   const [note, setNote] = useState(null);
   const [failed, setFailed] = useState(null);
@@ -27,37 +32,50 @@ export default function Songs() {
   const add = (e) => {
     e.preventDefault();
     run(async () => {
-      const r = (await api.post('/engine/songs', { songs: text })).data;
+      const r = (await api.post('/engine/songs', { songs: text, kind })).data;
       setText('');
       setNote(`Added ${r.added}${r.skipped ? `, ${r.skipped} already listed` : ''}`);
     });
   };
   const remove = (s) => window.confirm(`Remove ${s.title || s.query}?`) && run(() => api.delete(`/engine/songs/${s.id}`));
-  const songs = data?.songs || [];
-  const unused = songs.filter((s) => s.status === 'ready' && !s.lastUsedAt).length;
+  const songs = (data?.songs || []).filter((s) => s.kind === kind);
+  const ready = songs.filter((s) => s.status === 'ready');
+  const unused = ready.filter((s) => !s.lastUsedAt).length;
+  const show = shows.data?.shows.find((s) => s.type === KINDS[kind].show);
 
   return (
     <div>
       <h1 className="h-display text-5xl">Songs</h1>
-      <p className="mt-3 text-dim">{data ? `${unused} unused and ready. Each video uses a new one; after that, songs come back once ${data.reuseDays} days have passed.` : ' '}</p>
+      <p className="mt-3 text-dim">Everything comes from 55GMS music.</p>
+      <div className="mt-6 flex gap-2">
+        {Object.entries(KINDS).map(([k, v]) => <button key={k} type="button" aria-pressed={k === kind} onClick={() => setKind(k)} className={`btn ${k === kind ? 'border-safelight text-safelight' : 'text-dim'}`}>{v.label}</button>)}
+      </div>
+      <p className="mt-4 text-dim">
+        {!data ? ' ' : kind === 'phonk'
+          ? `${unused} unused and ready. Each edit uses a new one; after that, songs come back once ${data.reuseDays} days have passed.`
+          : `${ready.length} ready. Each lesson plays two of them quietly under the voice, taking turns. Pick instrumentals.`}
+      </p>
 
       <form onSubmit={add} className="mt-8">
         <label className="block text-sm">
           <span className="mb-1.5 block">Add songs, one per line</span>
-          <textarea className="field min-h-24" placeholder={'Artist - Title\nhttps://www.youtube.com/watch?v=…'} value={text} onChange={(e) => setText(e.target.value)} />
+          <textarea className="field min-h-24" placeholder={'Artist - Title\nhttps://music.youtube.com/watch?v=…'} value={text} onChange={(e) => setText(e.target.value)} />
         </label>
         <div className="mt-3 flex items-center gap-4">
           <button className="btn btn-primary" disabled={!text.trim()}>Add songs</button>
           <span role="status" className="text-sm text-fixer">{note}</span>
         </div>
       </form>
-      {(failed || error || show.error) && <p role="alert" className="mt-3 text-sm text-stopbath">{failed || error || show.error}</p>}
+      {(failed || error || shows.error) && <p role="alert" className="mt-3 text-sm text-stopbath">{failed || error || shows.error}</p>}
 
-      {show.data && (
+      {show && (
         <div className="mt-6 border-y border-seam">
           <Switch
-            checked={Boolean(show.data.settings.topUp)} label="Find more songs for me" hint="When fewer than 10 unused songs are left, Claude suggests well-known phonk tracks and the usable ones are added."
-            onChange={(v) => run(async () => show.setData((await api.patch('/engine/show', { settings: { topUp: v } })).data))}
+            checked={Boolean(show.settings.topUp)} label="Find more for me" hint={KINDS[kind].topUp}
+            onChange={(v) => run(async () => {
+              await api.patch(`/engine/shows/${show.id}`, { settings: { topUp: v } });
+              await shows.reload();
+            })}
           />
         </div>
       )}

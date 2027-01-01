@@ -13,7 +13,7 @@ import Admin from './pages/admin/Admin.jsx';
 import Privacy from './pages/Privacy.jsx';
 import Today from './pages/engine/Today.jsx';
 import { Video, Videos } from './pages/engine/Videos.jsx';
-import Show from './pages/engine/Show.jsx';
+import Shows from './pages/engine/Shows.jsx';
 import Songs from './pages/engine/Songs.jsx';
 import Channels from './pages/engine/Channels.jsx';
 
@@ -100,7 +100,8 @@ export default function App({ config }) {
               children: [
                 { path: 'videos', element: <Videos /> },
                 { path: 'videos/:id', element: <Video /> },
-                { path: 'show', element: <Show /> },
+                { path: 'shows', element: <Shows /> },
+                { path: 'show', element: <Navigate to="/app/shows" replace /> },
                 { path: 'songs', element: <Songs /> },
                 { path: 'channels', element: <Channels /> },
               ],

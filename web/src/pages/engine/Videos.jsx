@@ -29,7 +29,7 @@ export function Videos() {
       <h1 className="h-display text-5xl">Videos</h1>
       {(error || moreError) && <p role="alert" className="mt-4 text-sm text-stopbath">{error || moreError}</p>}
       {data && !runs.length && <p className="mt-6 text-dim">Videos show up here as they are made, including skipped and failed ones.</p>}
-      <div className="mt-8 grid grid-cols-2 gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">{runs.map((r) => <RunCard key={r.id} run={r} />)}</div>
+      <div className="mt-8 grid grid-cols-2 items-end gap-x-4 gap-y-8 sm:grid-cols-3 lg:grid-cols-5">{runs.map((r) => <RunCard key={r.id} run={r} />)}</div>
       {next && <button className="btn mt-8" onClick={more}>Show older</button>}
     </div>
   );
@@ -38,12 +38,11 @@ export function Videos() {
 export function Video() {
   const { id } = useParams();
   const { data: run, error, reload } = useEngine(`/runs/${id}`, pace);
-  const show = useEngine('/show');
   return (
     <div>
       <Link to="/app/videos" className="mb-8 inline-flex items-center gap-1 text-sm text-dim hover:text-paper"><ArrowLeft size={14} /> Videos</Link>
-      {(error || show.error) && <p role="alert" className="mb-4 text-sm text-stopbath">{error || show.error}</p>}
-      {run && show.data && <RunPanel key={`${run.id}-${run.take}`} run={run} timezone={show.data.timezone} onChange={reload} />}
+      {error && <p role="alert" className="mb-4 text-sm text-stopbath">{error}</p>}
+      {run && <RunPanel key={`${run.id}-${run.take}`} run={run} onChange={reload} />}
     </div>
   );
 }

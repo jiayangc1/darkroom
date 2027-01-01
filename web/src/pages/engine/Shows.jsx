@@ -1,6 +1,7 @@
 import { useState } from 'react';
+import { useSearchParams } from 'react-router';
 import { api, errorText } from '../../api.js';
-import { useEngine } from '../../engine.js';
+import { PLATFORM, useEngine } from '../../engine.js';
 import Switch from '../../components/engine/Switch.jsx';
 
 const DAYS = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -22,10 +23,12 @@ function Section({ title, hint, children }) {
   );
 }
 
-function Form({ show, onSaved }) {
+function Form({ show, channels, onSaved }) {
+  const lesson = show.type === 'opening';
   const [f, setF] = useState({
     startTime: show.startTime, postTime: show.postTime, timezone: show.timezone, days: show.days,
     handle: show.settings.handle || '', hashtags: (show.settings.hashtags || []).join(' '), themes: show.settings.themes || [], notifyUrl: show.settings.notifyUrl || '',
+    platforms: show.settings.platforms || ['youtube'], queue: (show.settings.queue || []).join('\n'), voice: show.settings.voice || '',
   });
   const [status, setStatus] = useState(null);
   const [error, setError] = useState(null);
@@ -40,7 +43,7 @@ function Form({ show, onSaved }) {
   const patch = async (body) => {
     setError(null);
     try {
-      onSaved((await api.patch('/engine/show', body)).data);
+      onSaved((await api.patch(`/engine/shows/${show.id}`, body)).data);
       return true;
     } catch (e) {
       setError(errorText(e));
@@ -52,20 +55,23 @@ function Form({ show, onSaved }) {
     setStatus('saving');
     const ok = await patch({
       startTime: f.startTime, postTime: f.postTime, timezone: f.timezone, days: f.days,
-      settings: { handle: f.handle.trim(), hashtags: f.hashtags.split(/[\s,]+/).filter(Boolean), themes: f.themes, notifyUrl: f.notifyUrl },
+      settings: {
+        hashtags: f.hashtags.split(/[\s,]+/).filter(Boolean), notifyUrl: f.notifyUrl, platforms: f.platforms,
+        ...(lesson ? { queue: f.queue.split('\n'), voice: f.voice.trim() } : { handle: f.handle.trim(), themes: f.themes }),
+      },
     });
     setStatus(ok ? 'saved' : null);
   };
   const rehearsalOff = (on) => {
-    if (!on && !window.confirm('Turn rehearsal off? From now on, finished videos go public on your channel.')) return;
+    if (!on && !window.confirm('Turn rehearsal off? From now on, finished videos go public on your channels.')) return;
     patch({ rehearsal: on });
   };
 
   return (
     <form onSubmit={save}>
       <div className="mt-8 divide-y divide-seam border-t border-seam">
-        <Switch checked={show.enabled} onChange={(v) => patch({ enabled: v })} label="Make a video every day" hint={`Starts at ${show.startTime}. If you switch this on after that, the first one is tomorrow's.`} />
-        <Switch checked={show.rehearsal} onChange={rehearsalOff} label="Rehearsal" hint="Videos are made and uploaded as private, but never published." />
+        <Switch checked={show.enabled} onChange={(v) => patch({ enabled: v })} label="Make these on schedule" hint={`Starts at ${show.startTime}. If you switch this on after that, the first one is on the next chosen day.`} />
+        <Switch checked={show.rehearsal} onChange={rehearsalOff} label="Rehearsal" hint="Videos are made and uploaded to YouTube as private. Nothing is published anywhere." />
         <Switch checked={show.approval} onChange={(v) => patch({ approval: v })} label="Ask me before posting" hint="Every video waits until you approve it." />
       </div>
 
@@ -89,7 +95,31 @@ function Form({ show, onSaved }) {
         <p className="mt-4 text-sm text-dim">Changes apply to videos that have not started yet.</p>
       </Section>
 
-      <Section title="Look" hint="Pick none to use them all.">
+      {!lesson && (
+        <Section title="Where it posts" hint="Only connected channels are used.">
+          <div className="space-y-3">
+            {Object.entries(PLATFORM).map(([p, name]) => (
+              <label key={p} className="flex items-start gap-3">
+                <input type="checkbox" className="mt-1 h-4 w-4 accent-safelight" checked={f.platforms.includes(p)} onChange={() => flip('platforms', p)} />
+                <span>
+                  {name} <span className="text-sm text-dim">{channels[p] ? channels[p].title : 'not connected'}</span>
+                  {p === 'tiktok' && <span className="block text-sm text-dim">Arrives in your TikTok app as a draft for you to post. TikTok does not let apps like this post publicly.</span>}
+                </span>
+              </label>
+            ))}
+          </div>
+        </Section>
+      )}
+
+      {lesson && (
+        <Section title="Next openings" hint="Made in this order. When the list is empty, Claude picks a popular one you haven't done.">
+          <label className="block text-sm"><span className="mb-1.5 block">One per line</span><textarea className="field min-h-28" placeholder={'Caro-Kann Defence\nKing\'s Gambit'} value={f.queue} onChange={set('queue')} /></label>
+          <label className="mt-5 block text-sm"><span className="mb-1.5 block">ElevenLabs voice ID</span><input className="field" placeholder="Chris, unless you enter another" value={f.voice} onChange={set('voice')} /></label>
+          <p className="mt-2 text-sm text-dim">Each lesson uses roughly 1,000 ElevenLabs credits. Lessons are posted to YouTube only.</p>
+        </Section>
+      )}
+
+      {!lesson && <Section title="Look" hint="Pick none to use them all.">
         <div className="flex flex-wrap gap-2">
           {show.themes.map((t) => {
             const on = f.themes.includes(t);
@@ -101,7 +131,7 @@ function Form({ show, onSaved }) {
           })}
         </div>
         <label className="mt-5 block text-sm"><span className="mb-1.5 block">Handle shown in the video</span><input className="field" placeholder="@yourchannel" value={f.handle} onChange={set('handle')} /></label>
-      </Section>
+      </Section>}
 
       <Section title="Description" hint="Added below the words written for each video.">
         <label className="block text-sm"><span className="mb-1.5 block">Hashtags</span><input className="field" value={f.hashtags} onChange={set('hashtags')} /></label>
@@ -112,7 +142,7 @@ function Form({ show, onSaved }) {
       </Section>
 
       <div className="sticky bottom-0 flex items-center gap-4 border-t border-seam bg-room py-4">
-        <button className="btn btn-primary" disabled={status === 'saving' || !f.days.length}>Save changes</button>
+        <button className="btn btn-primary" disabled={status === 'saving' || !f.days.length || !f.platforms.length}>Save changes</button>
         <span role="status" className="text-sm text-fixer">{status === 'saved' && 'Saved'}</span>
         {error && <span role="alert" className="text-sm text-stopbath">{error}</span>}
       </div>
@@ -120,13 +150,27 @@ function Form({ show, onSaved }) {
   );
 }
 
-export default function Show() {
-  const { data, error, setData } = useEngine('/show');
+export default function Shows() {
+  const { data, error, setData } = useEngine('/shows');
+  const [params, setParams] = useSearchParams();
+  const show = data?.shows.find((s) => s.type === params.get('show')) || data?.shows[0];
+  const saved = (next) => setData((d) => ({ ...d, shows: d.shows.map((s) => (s.id === next.id ? next : s)) }));
   return (
     <div>
-      <h1 className="h-display text-5xl">{data?.name || 'Show'}</h1>
+      <h1 className="h-display text-5xl">Shows</h1>
       {error && <p role="alert" className="mt-4 text-sm text-stopbath">{error}</p>}
-      {data && <Form show={data} onSaved={setData} />}
+      {data && (
+        <>
+          <nav aria-label="Shows" className="mt-8 flex gap-2">
+            {data.shows.map((s) => (
+              <button key={s.id} type="button" aria-current={s.id === show.id ? 'true' : undefined} onClick={() => setParams({ show: s.type }, { replace: true })} className={`btn ${s.id === show.id ? 'border-safelight text-safelight' : 'text-dim'}`}>
+                <span className={`h-2 w-2 rounded-full ${s.enabled ? 'bg-fixer' : 'border border-dim'}`} /> {s.name} <span className="sr-only">{s.enabled ? '(on)' : '(off)'}</span>
+              </button>
+            ))}
+          </nav>
+          <Form key={show.id} show={show} channels={data.channels} onSaved={saved} />
+        </>
+      )}
     </div>
   );
 }

@@ -43,6 +43,9 @@ export function useEngine(path, every = 0) {
   return { data, error, reload, setData };
 }
 
+export const PLATFORM = { youtube: 'YouTube', instagram: 'Instagram', tiktok: 'TikTok' };
+export const isWide = (run) => run.show.type === 'opening';
+
 export const WORKING = ['making', 'rendering', 'checking', 'ready', 'posting'];
 
 export const STATE = {
