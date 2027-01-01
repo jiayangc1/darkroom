@@ -43,6 +43,14 @@ server: schedule, state, posting ◀──polls── maker (Linux container)
 | Instagram | publishes a Reel at the slot; edits only; Creator or Business account |
 | TikTok | publishes at the slot through [Zernio](https://zernio.com), which TikTok has approved; edits only. Without `ZERNIO_API_KEY`: sends a draft to your TikTok app, which you post; at most 5 unposted drafts a day |
 
+Edits come in ten styles, each modelled on a kind of chess video that does well: Misclick, Opening, Quick mate, Puzzle, Manga,
+Lone soldier, Game review, King walk, Hungry piece and Boss fight. Every run picks one at random, leaving out the last four
+used, and then looks for a game that suits it (`maker/chess/scripts/game.py`: proven lichess mates, or the checked opening traps
+in `maker/chess/references/traps.py`). `maker/src/formats/direct.js` times it to the song, `maker/src/formats/words.js` has its
+words, and `maker/chess/engine/formats/<style>.js` draws it. Choose which styles are used under Shows. The original edit is
+still there as Phonk drop, and is only used when picked. To add a style, add it to those three places, `STYLES` in
+`maker/src/claude.js`, `FORMATS` in `server/src/routes/engine-api.js` and `FORMAT` in `web/src/engine.js`.
+
 Every edit gets its own cover (`maker/chess/engine/cover.js`) and its own words for each platform: a YouTube title and
 description, an Instagram caption and a TikTok caption. All of them can be changed on the video's page before it posts.
 

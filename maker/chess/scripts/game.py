@@ -1,6 +1,6 @@
 """game.py --want trap|bait|short|long|walk|hungry|soldier|puzzle|mate -o game.json [--id ID] : picks an unused game, proves it and grades every move.
 `trap`, `bait`, `short` and `long` start from move 1 (references/traps.py); the others are forced mates (references/famous.json and lichess puzzles)."""
-import argparse, io, json, math, pathlib, random, sys, time, urllib.request
+import argparse, io, json, math, pathlib, random, re, sys, time, urllib.request
 import chess, chess.engine, chess.pgn
 from common import history, stockfish
 from check_line import VAL, build, ray
@@ -80,7 +80,7 @@ def finish(L, b, side, fen, **extra):
     busy = max(goes, key=lambda k: (eats[k], goes[k])); squares = [name(s) for s in start.piece_map()]
     acc = lambda c: round(sum(103.1668 * math.exp(-.04354 * d['loss']) - 3.1669 for d in L if d['color'] == c) / max(1, sum(d['color'] == c for d in L)), 1)
     stats = dict(plies=len(L), checks=sum('rays' in d for d in L if d['side'] == 'A'), sacs=sum(d['sac'] for d in L), queen_sac=any(d['sac'] and d['piece'] == 'q' for d in L), captures=sum(d['capture'] for d in L if d['side'] == 'A'),
-                 king_walk=sum(chess.square_distance(x, y) for x, y in zip(ks, ks[1:])), castle=any('castle' in d for d in L[-1:]), promo=any('promo' in d for d in L if d['side'] == 'A'), pieces=len(start.piece_map()),
+                 king_walk=sum(chess.square_distance(x, y) for x, y in zip(ks, ks[1:])), king_squares=len(set(ks)), castle=any('castle' in d for d in L[-1:]), promo=any('promo' in d for d in L if d['side'] == 'A'), pieces=len(start.piece_map()),
                  hero_captures=eats[busy], hero_moves=goes[busy], accuracy=dict(w=min(100, acc('w')), b=min(100, acc('b'))))
     return dict(fen=fen, attacker='w' if side else 'b', moves=L, net=net, king=name(K), mate=b.is_checkmate(), hero=squares[busy], stats=stats, **extra)
 
@@ -96,7 +96,7 @@ def trap(t):
     bite = max(D, key=lambda i: (L[i]['loss'] if i + 1 < len(L) else 0))
     c = chess.Board()
     for s in sans[:bite + 1]: c.push_san(s)
-    return finish(L, b, side, chess.STARTING_FEN, cover_fen=c.fen(), id='trap-' + t['id'], name=t['name'], hook=t['hook'], bite=bite, title=t['name'].title(), credit=None, length=(len(L) + 1) // 2)
+    return finish(L, b, side, chess.STARTING_FEN, cover_fen=c.fen(), id='trap-' + t['id'], name=t['name'], hook=t['hook'], bite=bite, title=re.sub(r"\w+('\w+)?", lambda w: w[0].capitalize(), t['name']), credit=None, length=(len(L) + 1) // 2)
 
 
 def puzzles(themes):
@@ -115,7 +115,7 @@ def puzzles(themes):
 
 
 WANT = {  # lichess themes to look in, lengths in plies, and what makes a position good for this format (None = not suitable)
-    'walk': (['mateIn5', 'mateIn4'], (7, 17), lambda s, c: s['king_walk'] + 2 * s['queen_sac'] + s['sacs'] if s['king_walk'] >= 4 else None),
+    'walk': (['mateIn5', 'mateIn4', 'exposedKing'], (7, 17), lambda s, c: s['king_walk'] + 2 * s['queen_sac'] + s['sacs'] if s['king_squares'] >= 4 else None),
     'hungry': (['mateIn5', 'mateIn4', 'mateIn3'], (5, 19), lambda s, c: s['hero_captures'] * 3 + s['hero_moves'] + s['checks'] * .3 if s['hero_captures'] >= 2 else None),
     'soldier': (['underPromotion', 'promotion', 'mateIn4', 'endgame'], (5, 11), lambda s, c: 6 * s['promo'] + max(0, 14 - s['pieces']) * .6 + s['sacs'] if s['pieces'] <= 16 else None),
     'puzzle': (['mateIn2', 'mateIn3', 'smotheredMate'], (3, 5), lambda s, c: 3 * s['queen_sac'] + 2 * s['sacs'] + max(0, c.get('rating', 1500) - 1300) / 200),

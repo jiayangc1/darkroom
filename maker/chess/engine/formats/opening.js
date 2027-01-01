@@ -44,7 +44,7 @@ export function draw(t) {
   else if (m?.cap) { sparks(X, ...m.p1, (b - m.b) * B, m.ply, { u: .8, n: 22, color: '#ffffff', life: .6 }); ringAt(X, ...m.p1, .5 + outC((b - m.b) * B / .4) * .7, .03, '#ffffff', .8 * (1 - clamp((b - m.b) * B / .4))); }
   if (m) badge(X, m.cls, m.p1[0] + .43, m.p1[1] - .43, .23 * pop * out);
   vignette(.55 + .25 * dk); card(b); screen(); handle(H - 250);
-  if (b < 3 && TX.main) { const k = 1 - ss(2.2, 3, b); text(X, TX.main, W / 2, 330, 92, { font: 'Anton', alpha: k * outC(b / .3), stroke: '#000', sw: .14 }); }
+  if (t < 2 && TX.main) { const k = 1 - ss(1.7, 2, t); text(X, TX.main, W / 2, 330, 92, { font: 'Anton', alpha: k * outC(b / .3), stroke: '#000', sw: .14 }); }
   if (m?.cls === 'mate') text(X, 'CHECKMATE', W / 2, 1560, 170, { font: 'Anton', fill: grad(X, 1480, 1640, HI, LO), stroke: '#000', sw: .1, alpha: outC((b - m.b) / .6) });
   return { ...POST, bloom: .25 + .75 * dk + (b > T.card && b < T.drop2 ? .5 : 0), grade: .5 + .5 * dk, zoom: fl * .1, flash: fl * .09, fc: hex(AC), ca: fl * .006 };
 }

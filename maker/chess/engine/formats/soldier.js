@@ -12,7 +12,8 @@ S.push([T.title * .52, foe[0], foe[1], 5, 9, 20, .55], [T.title - 1.6, foe[0], f
 PLY.forEach((m, i) => {
   const s = i % 2 ? 1 : -1, hero = m.id === HERO, mid = [(m.p0[0] + m.p1[0]) / 2, (m.p0[1] + m.p1[1]) / 2], span = Math.hypot(m.p1[0] - m.p0[0], m.p1[1] - m.p0[1]), next = PLY[i + 1]?.b0 ?? T.end, prev = PLY[i - 1]?.b ?? T.title - 1.5, slow = m.b0 - prev > 2.4;
   if (slow) { const p = hero || m === LAST ? m.p0 : sq(squareOf(KING, m.b0 - .01)); S.push([prev + .9, p[0], p[1], 3, 7, 12 * s, .55], [m.b0 - .9, p[0], p[1], 2.5, 5, 4 * s, .6]); }
-  S.push([m.b0 - .5, mid[0], mid[1], Math.max(5.6, 3.8 + span * 1.25), 50, 9 * s, 0], [m.b + .3, m.p1[0], m.p1[1], Math.max(5, 3.5 + span * .8), 38, 3 * s, .1]);
+  const chase = m.side === 'D', far = clamp(3.8 + span * 1.1, 5.4, 9); // his replies are seen from low and close, the attack from above
+  S.push(chase ? [m.b0 - .3, mid[0], mid[1], 4.6, 20, 24 * s, .35] : [m.b0 - .5, mid[0], mid[1], far, 48, 12 * s, 0], chase ? [m.b + .4, m.p1[0], m.p1[1], 3.9, 16, 15 * s, .45] : [m.b + .3, m.p1[0], m.p1[1], far * .8, 36, 3 * s, .1]);
   if (next - m.b > 2.6 && m !== LAST) S.push([m.b + 1.4, m.p1[0], m.p1[1], 5.6, 30, -5 * s, .3]);
 });
 const endAt = LAST.p1, K = sq(squareOf(KING, 999)); S.push([LAST.b + 1.5, (endAt[0] + K[0]) / 2, (endAt[1] + K[1]) / 2, 8.6, 50, 0, 0], [LAST.b + 3, endAt[0], endAt[1], 4, 9, -12, .5], [T.end, endAt[0], endAt[1], 5.6, 12, 4, .7]);
@@ -36,7 +37,7 @@ function scarf(x, y, s, t, back2) { // ribbon that never stops moving; u runs fr
 function actor(id, b, t, woke, dawn) {
   const o = pose(id, b, motion), key = keyOf(id, b), q = cam3(o.x, o.y, 0); if (q[2] < .5) return; const [x, y] = put(cam3(o.x, o.y, o.lift)), [gx, gy] = put(q), s = F / q[2] * .98, hero = id === HERO, king = id === KING, flat = lerp(1, .8, clamp(P.sp * 1.1)), dead = king && b > LAST.b ? outC((b - LAST.b - .5) / .9) : 0;
   X.save(); X.fillStyle = 'rgba(0,0,0,.5)'; X.beginPath(); X.ellipse(gx, gy, s * .36, s * .36 * Math.max(.12, P.sp), 0, 0, TAU); X.fill(); X.restore(); if (hero) aura(x, y - s * .45, s * .5, AURA, t, .35 + .65 * woke); if (king) aura(x, y - s * .5, s * .5, FOE, t, (.5 + .3 * woke) * (1 - dead));
-  if (hero) scarf(x, y - s * .5, s, t, 1); X.save(); X.translate(x, y); X.rotate(o.rot + dead * 1.45); X.scale(o.sx, o.sy * flat); const k = s / 100, img = SPR[key]; if (hero) { X.shadowColor = AURA; X.shadowBlur = 26 + 20 * woke; } X.filter = `brightness(${(hero ? (key[0] === 'b' ? 1.9 : 1.08) : .85) - clamp((q[2] - 6) / 16) * .45 + dawn * .1})`; X.drawImage(img, (-ORIGIN.x - 50) * k, (-ORIGIN.y - 92) * k, UNIT * k, UNIT * k); X.filter = 'none'; X.shadowBlur = 0;
+  if (hero) scarf(x, y - s * .5, s, t, 1); X.save(); X.translate(x, y); X.rotate(o.rot + dead * 1.45); X.scale(o.sx, o.sy * flat); const k = s / 100, img = SPR[key]; if (hero) { X.shadowColor = AURA; X.shadowBlur = 26 + 20 * woke; } X.filter = `brightness(${(hero ? (key[0] === 'b' ? 1.9 : 1.08) : key[0] === 'b' ? 1.45 : .9) - clamp((q[2] - 6) / 16) * .45 + dawn * .1})`; X.drawImage(img, (-ORIGIN.x - 50) * k, (-ORIGIN.y - 92) * k, UNIT * k, UNIT * k); X.filter = 'none'; X.shadowBlur = 0;
   if (king && !dead) for (const C of [X, G]) { C.save(); if (C === G) { const M = X.getTransform(); C.setTransform(M.a / 2, M.b / 2, M.c / 2, M.d / 2, M.e / 2, M.f / 2); } C.fillStyle = C === X ? '#ff5a3c' : 'rgba(255,40,20,.9)'; for (const e of [-1, 1]) { C.beginPath(); C.moveTo(e * s * .05, -s * .46); C.lineTo(e * s * .2, -s * .53); C.lineTo(e * s * .17, -s * .44); C.closePath(); C.fill(); } C.restore(); }
   X.restore(); if (hero) { X.fillStyle = '#e01a24'; X.beginPath(); X.ellipse(x, y - s * .49 * flat, s * .2, s * .062, -.06, 0, TAU); X.fill(); scarf(x, y - s * .48 * flat, s, t + .4, 0); }
 }
