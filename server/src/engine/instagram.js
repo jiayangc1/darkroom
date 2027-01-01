@@ -1,4 +1,4 @@
-// Instagram Reels (Instagram API with Instagram login). It has no scheduling of its own, so the video is prepared a few
+// Instagram Reels (Instagram API with Unified login). It has no scheduling of its own, so the video is prepared a few
 // minutes early and published by us at the slot.
 import { pool } from '../db.js';
 import config from '../config.js';
@@ -6,15 +6,17 @@ import { decrypt, encrypt } from './secrets.js';
 import { movePost } from './posts.js';
 import { PlatformError } from './platform-error.js';
 
-const GRAPH = 'https://graph.instagram.com/v27.0';
-const SCOPES = 'instagram_business_basic,instagram_business_content_publish';
+const GRAPH = 'https://graph.facebook.com/v27.0';
 const PREPARE_MS = 10 * 60_000;
-const REFRESH_WHEN_LEFT_MS = 45 * 86_400_000; // tokens last 60 days; renew after about two weeks
+const INVALID_TOKEN = 190;
 const redirectUri = () => `${config.publicBaseUrl}/oauth/instagram/callback`;
 
-export const configured = () => Boolean(config.engine.instagramAppId && config.engine.instagramAppSecret && config.engine.secret.length >= 32);
-export const authUrl = (state) => `https://www.instagram.com/oauth/authorize?${new URLSearchParams({
-  client_id: config.engine.instagramAppId, redirect_uri: redirectUri(), response_type: 'code', scope: SCOPES, state,
+export const configured = () =>
+  Boolean(config.engine.metaAppId && config.engine.metaAppSecret && config.engine.metaConfigId && config.engine.secret.length >= 32);
+/** What the app may do is set by the login configuration in Meta's dashboard, not by a scope here. */
+export const authUrl = (state) => `https://www.facebook.com/dialog/oauth?${new URLSearchParams({
+  client_id: config.engine.metaAppId, config_id: config.engine.metaConfigId, redirect_uri: redirectUri(), response_type: 'code',
+  override_default_response_type: 'true', prompt: 'login', state,
 })}`;
 
 async function call(url, init = {}) {
@@ -28,7 +30,7 @@ async function call(url, init = {}) {
   if (!res.ok || data.error) {
     const e = data.error || {};
     throw new PlatformError(e.error_user_msg || e.message || data.error_message || `Instagram answered ${res.status}`, {
-      status: res.status, reason: String(e.error_subcode || e.code || ''), reconnect: e.code === 190,
+      status: res.status, reason: String(e.error_subcode || e.code || ''), reconnect: e.code === INVALID_TOKEN,
       ...(e.is_transient ? { retryable: true } : {}),
     });
   }
@@ -36,32 +38,22 @@ async function call(url, init = {}) {
 }
 const get = (path, tok, params = {}) => call(`${GRAPH}/${path}?${new URLSearchParams({ ...params, access_token: tok })}`);
 const post = (path, tok, params) => call(`${GRAPH}/${path}`, { method: 'POST', body: new URLSearchParams({ ...params, access_token: tok }) });
-const expiry = (t) => new Date(Date.now() + Number(t.expires_in || 5_184_000) * 1000);
 
 export async function connect(code) {
-  const { instagramAppId: id, instagramAppSecret: secret } = config.engine;
-  const short = await call('https://api.instagram.com/oauth/access_token', {
-    method: 'POST', body: new URLSearchParams({ client_id: id, client_secret: secret, grant_type: 'authorization_code', redirect_uri: redirectUri(), code: code.replace(/#_$/, '') }),
-  });
-  const first = short.data?.[0] || short;
-  const long = await call(`https://graph.instagram.com/access_token?${new URLSearchParams({ grant_type: 'ig_exchange_token', client_secret: secret, access_token: first.access_token })}`);
-  const me = await get('me', long.access_token, { fields: 'user_id,username' });
-  return { externalId: String(me.user_id), title: `@${me.username}`, token: long.access_token, expiresAt: expiry(long) };
+  const { metaAppId: id, metaAppSecret: secret } = config.engine;
+  const exchange = (extra = {}) => call(`${GRAPH}/oauth/access_token?${new URLSearchParams({ client_id: id, client_secret: secret, code, ...extra })}`);
+  // Meta's guide leaves redirect_uri out here; its older login flow insists on it.
+  const t = await exchange().catch(() => exchange({ redirect_uri: redirectUri() }));
+  const { data = [] } = await get('me/assigned_instagram_accounts', t.access_token, { fields: 'id,username' });
+  if (!data.length) throw new PlatformError('No Instagram account was shared. Connect again and choose your account; it has to be a Creator or Business account.');
+  return {
+    externalId: String(data[0].id), title: `@${data[0].username}`, token: t.access_token,
+    expiresAt: t.expires_in ? new Date(Date.now() + Number(t.expires_in) * 1000) : null,
+  };
 }
 
-export async function token(channel) {
-  const tok = decrypt(channel.token);
-  const left = new Date(channel.token_expires_at).getTime() - Date.now();
-  if (left > REFRESH_WHEN_LEFT_MS) return tok;
-  try {
-    const t = await call(`https://graph.instagram.com/refresh_access_token?${new URLSearchParams({ grant_type: 'ig_refresh_token', access_token: tok })}`);
-    await pool.query('UPDATE channels SET token = $2, token_expires_at = $3 WHERE id = $1', [channel.id, encrypt(t.access_token), expiry(t)]);
-    return t.access_token;
-  } catch (err) {
-    if (left > 0 && !err.reconnect) return tok; // still good; renewing is tried again next time
-    throw new PlatformError('The Instagram login expired', { reconnect: true });
-  }
-}
+/** The login belongs to the business and is set not to expire; if it is withdrawn, calls say so and the owner reconnects. */
+export const token = async (channel) => decrypt(channel.token);
 export const revoke = async () => {}; // Instagram has no call for this; the saved login is simply deleted
 
 export const startAt = (publishAt) => new Date(publishAt.getTime() - PREPARE_MS);

@@ -11,7 +11,7 @@ const HOW = {
 };
 const KEYS = {
   youtube: ['GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET'],
-  instagram: ['INSTAGRAM_APP_ID', 'INSTAGRAM_APP_SECRET'],
+  instagram: ['META_APP_ID', 'META_APP_SECRET', 'META_CONFIG_ID'],
   tiktok: ['TIKTOK_CLIENT_KEY', 'TIKTOK_CLIENT_SECRET'],
 };
 
@@ -68,7 +68,7 @@ export default function Channels() {
               </div>
               {!configured && (
                 <p className="mt-3 text-sm text-dim">
-                  The server needs {KEYS[p].map((k, i) => <span key={k}>{i > 0 && ' and '}<code className="code text-paper">{k}</code></span>)} from an app with this redirect address:{' '}
+                  The server needs {KEYS[p].map((k, i) => <span key={k}>{i > 0 && ', '}<code className="code text-paper">{k}</code></span>)} from an app with this redirect address:{' '}
                   <code className="code break-all text-paper">{`${window.location.origin}/oauth/${p}/callback`}</code>
                 </p>
               )}
